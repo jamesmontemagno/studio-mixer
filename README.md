@@ -7,6 +7,8 @@ moving your desk, camera or lights.
 **Open `docs/index.html` in a current browser with WebGL 2.** If you use
 **Code > Download ZIP**, extract it first. You can copy just the HTML file to
 another computer. It works offline without a server, account, webcam or install.
+When you're online, **View on GitHub** in the header opens the source in a new
+tab without leaving your layout.
 
 ## Try a setup
 

@@ -46,16 +46,22 @@ i[data-icon] { font-style: normal; line-height: 0; }
 svg { display: block; flex: none; }
 .icon { width: 18px; height: 18px; flex-shrink: 0; }
 .square { width: 36px; padding: 0; }
-.mast, .identity, h1, .commands, .history, .segmented, .toolbar, .view-foot, .float,
+.mast, .identity, .repo-link, .commands, .history, .segmented, .toolbar, .view-foot, .float,
 .aside-foot, .row, .actions, .hint, .look-copy, .swatches, .tabs, .switcher, #status { display: flex; align-items: center; }
 .mast {
   position: relative; justify-content: space-between; padding: 0 25px; gap: 16px;
   border-bottom: 1px solid var(--edge); z-index: 5; background: white;
 }
-.identity { gap: 20px; }
-h1 { font-size: 22px; font-weight: 730; letter-spacing: -1px; white-space: nowrap; gap: 11px; }
+.identity { gap: 11px; }
+h1 { font-size: 22px; line-height: 1.15; font-weight: 730; letter-spacing: -1px; white-space: nowrap; }
+.repo-link {
+  width: max-content; min-height: 24px; gap: 4px; border-radius: 3px;
+  font-size: 13px; font-weight: 600; color: #b13a15; text-decoration: none;
+}
+.repo-link:hover, .repo-link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.repo-link:focus-visible { outline-offset: 0; }
 .size-link { color: var(--muted); font-size: 13px; font-weight: 500; padding: 0 8px; }
-.size-link:before { content: ""; width: 1px; height: 22px; margin: 0 11px 0 -8px; background: var(--edge); }
+.size-link:before { content: ""; width: 1px; height: 22px; margin-right: 11px; background: var(--edge); }
 .size-link .icon:last-child, .save .icon:last-child { width: 14px; }
 .segmented { border-radius: 12px; background: #f1f2ee; padding: 4px; gap: 2px; }
 .segmented button { min-height: 33px; font-size: 13px; color: var(--muted); padding: 0 13px; border-radius: 8px; }
@@ -254,7 +260,8 @@ body.focus aside, body.focus .meters { display: none; }
   .restore { margin-top: 7px; }
 }
 @media (max-width: 1130px) {
-  .mast { padding: 0 16px; }
+  .mast { padding: 0 16px; gap: 8px; }
+  .position { position: static; transform: none; }
   .identity { gap: 8px; }
   .size-link:before { display: none; }
   .meters { padding: 0 5px; }
@@ -303,11 +310,13 @@ body.focus aside, body.focus .meters { display: none; }
 }
 @media (max-width: 680px) {
   .history, .position span { display: none; }
-  h1 { font-size: 18px; gap: 7px; }
+  .identity { gap: 7px; }
+  h1 { font-size: 18px; }
+  .repo-link { font-size: 12px; }
   h2 { font-size: 18px; }
   .mark { width: 29px; height: 29px; }
   .mast { padding: 0 11px; gap: 5px; }
-  .position { position: relative; left: auto; transform: none; padding: 3px; }
+  .position { padding: 3px; }
   .position button { padding: 0 8px; min-height: 30px; }
   .compare { padding: 0 8px; }
   button.save { font-size: 12px; gap: 5px; min-height: 35px; padding: 0 10px; }
@@ -330,10 +339,15 @@ body.focus aside, body.focus .meters { display: none; }
   .intro { margin: 3px 0 8px; }
 }
 @media (max-width: 390px) {
-  .mast { padding: 0 7px; }
+  .mast { padding: 0 7px; gap: 3px; }
   .views button { padding: 0 6px; }
   .hint { max-width: 52%; }
   .save .icon { display: none; }
+}
+@media (max-width: 340px) {
+  .identity { gap: 5px; }
+  .mark { width: 24px; height: 24px; }
+  .position button { padding: 0 6px; }
 }
 @media (max-width: 899px) and (max-height: 650px) {
   body { min-height: 625px; }
@@ -346,12 +360,20 @@ body.focus aside, body.focus .meters { display: none; }
 <body>
   <header class="mast">
     <div class="identity">
-      <h1>
-        <svg class="mark" aria-hidden="true" width="35" height="35" viewBox="0 0 36 36" fill="none">
-          <rect width="36" height="36" rx="10" fill="#fb602f"/>
-          <path d="M9 16v9m6-15v13m6-10v13m6-15v9" stroke="white" stroke-width="3.8" stroke-linecap="round"/>
-        </svg>Studio mixer
-      </h1>
+      <svg class="mark" aria-hidden="true" width="35" height="35" viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="10" fill="#fb602f"/>
+        <path d="M9 16v9m6-15v13m6-10v13m6-15v9" stroke="white" stroke-width="3.8" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Studio mixer</h1>
+        <a class="repo-link" href="https://github.com/jamesmontemagno/studio-mixer"
+          target="_blank" rel="noopener noreferrer" title="Opens in a new tab">
+          View on GitHub
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <path d="M2 10 10 2M3 2h7v7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+      </div>
       <button class="size-link" data-do="room-size" title="Change room dimensions">
         <i data-icon="frame"></i><span id="area"></span><i data-icon="down"></i>
       </button>
