@@ -1,0 +1,46 @@
+const paths = {
+  cube: 'M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5M12 12v10',
+  plan: 'M20 11V4H4v16h8m4 0h4v-5M4 13h6m4 0h6M13 4v5',
+  camera: 'M3 6h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3zM16 10l6-4v12l-6-4',
+  walk: 'M13 3a1.5 1.5 0 1 0 .01 0M5 12l3-4 4-1 4 5 4 1M12 7l-2 7 5 2 2 6M10 14l-2 5-4 2',
+  standing: 'M12 4a2 2 0 1 0 .01 0M6 14V9q6-3 12 0v5M10 9v12m4-12v12',
+  chair: 'M10 3a2 2 0 1 0 .01 0M9 8v7h8l2 6M4 9v8a2 2 0 0 0 2 2h7M7 19v3',
+  frame: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M7 16l10-9M7 12v4h4m2-9h4v4',
+  grid: 'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
+  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  shrink: 'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6',
+  fit: 'M8 4H4v4m12-4h4v4M8 20H4v-4m12 4h4v-4M8 8h8v8H8z',
+  tiles: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  move: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4',
+  sliders: 'M3 6h3m5 0h10M3 12h10m5 0h3M3 18h4m5 0h9M6 4h5v4H6zM13 10h5v4h-5zM7 16h5v4H7z',
+  undo: 'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',
+  redo: 'M16 5l5 5-5 5m5-5H10a6 6 0 0 0 0 12',
+  reset: 'M3 5v6h6M3 11a9 9 0 1 1 2 7',
+  help: 'M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2m0 3v.2',
+  compare: 'M9 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M12 2v20',
+  swap: 'M3 7h18l-4-4M21 17H3l4 4',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  folder: 'M3 20V5h7l2 3h8v4M3 20l3-8h16l-3 8H3Z',
+  pin: 'M15 3l6 6-4 1-5 5v4l-7-7h4l5-5 1-4ZM3 21l5-5',
+  picture: 'M3 4h18v16H3zM3 17l5-5 3 3 4-4 6 6M8 8a1 1 0 1 0 .01 0',
+  face: 'M12 3a4.5 4.5 0 1 0 .01 0M4 21q0-6 8-6t8 6',
+  aperture: 'M12 2a10 10 0 1 0 .01 0M8 9h13M7 4l6 11M2 13l6-10M3 15h13m-5-6 6 11m5-9-6 10',
+  distance: 'M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3',
+  sun: 'M12 7a5 5 0 1 0 .01 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+  half: 'M12 2a10 10 0 1 0 .01 0M12 2v20M13 7h7m-7 5h9m-9 5h7',
+  ratio: 'M4 18h16M7 15V5m5 10V8m5 7v-4',
+  mouse: 'M5 9a7 7 0 1 1 14 0v6a7 7 0 0 1-14 0V9ZM12 6v4',
+  check: 'M5 12l5 5 9-10',
+  close: 'M6 6l12 12M6 18 18 6',
+  up: 'M5 15l7-7 7 7',
+  down: 'M5 9l7 7 7-7',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  plus: 'M5 12h14M12 5v14',
+  minus: 'M5 12h14'
+};
+
+export function icon(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+}

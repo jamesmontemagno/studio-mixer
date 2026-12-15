@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf9f6">
+  <meta name="description" content="A self-contained 3D recording studio planner. Arrange a set, shape the light and preview the shot.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Studio mixer · 3D studio planner</title>
+  <style>/* styles */</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="identity">
+      <h1>
+        <svg class="mark" aria-hidden="true" width="35" height="35" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="10" fill="#fb602f"/>
+          <path d="M9 16v9m6-15v13m6-10v13m6-15v9" stroke="white" stroke-width="3.8" stroke-linecap="round"/>
+        </svg>Studio mixer
+      </h1>
+      <button class="size-link" data-do="room-size" title="Change room dimensions">
+        <i data-icon="frame"></i><span id="area"></span><i data-icon="down"></i>
+      </button>
+    </div>
+    <div class="position segmented" role="group" aria-label="Desk height">
+      <button data-position="sit" aria-pressed="true" aria-label="Seated" title="Seated"><i data-icon="chair"></i><span>Seated</span></button>
+      <button data-position="stand" aria-pressed="false" aria-label="Standing" title="Standing"><i data-icon="standing"></i><span>Standing</span></button>
+    </div>
+    <div class="commands">
+      <div class="history">
+        <button class="square" data-do="undo" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled><i data-icon="undo"></i></button>
+        <button class="square" data-do="redo" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled><i data-icon="redo"></i></button>
+      </div>
+      <button class="compare" data-menu="compare-menu" aria-expanded="false" aria-controls="compare-menu" title="Compare layouts" aria-label="Compare layouts">
+        <i data-icon="compare"></i><span id="compare-label">Compare</span>
+      </button>
+      <button class="primary save" data-menu="save-menu" aria-expanded="false" aria-controls="save-menu" aria-label="Save and export">
+        <i data-icon="download"></i><span>Save</span><i data-icon="down"></i>
+      </button>
+    </div>
+    <div id="save-menu" class="popover" hidden>
+      <button data-do="download"><i data-icon="download"></i>Download layout <small>JSON</small></button>
+      <button data-do="open"><i data-icon="folder"></i>Open a layout <small>JSON</small></button>
+      <button data-do="picture"><i data-icon="picture"></i>Save current view <small>PNG</small></button>
+      <hr>
+      <div class="small-only">
+        <button data-do="undo" disabled><i data-icon="undo"></i>Undo</button>
+        <button data-do="redo" disabled><i data-icon="redo"></i>Redo</button>
+        <button data-do="room-size"><i data-icon="frame"></i>Room dimensions</button>
+        <button data-do="help"><i data-icon="help"></i>Controls &amp; shortcuts</button>
+        <hr>
+      </div>
+      <button data-do="reset"><i data-icon="reset"></i>Reset studio</button>
+      <p id="save-note">Only saved in this browser. Download a layout to take it with you.</p>
+    </div>
+    <div id="compare-menu" class="popover" hidden>
+      <h3>Compare layouts</h3>
+      <p id="compare-note"></p>
+      <button data-do="pin"><i data-icon="pin"></i>Pin current layout</button>
+      <button data-do="swap" hidden><i data-icon="swap"></i><span id="swap-label"></span></button>
+      <button data-do="unpin" hidden><i data-icon="close"></i>End comparison</button>
+    </div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </header>
+  <main>
+    <section class="workspace" aria-label="Studio preview">
+      <div id="stage">
+        <div class="toolbar">
+          <nav class="views float" aria-label="View">
+            <button data-view="room" aria-pressed="true" title="Orbit the room (1)"><i data-icon="cube"></i>Room</button>
+            <button data-view="plan" aria-pressed="false" title="Arrange from above (2)"><i data-icon="plan"></i>Plan</button>
+            <button data-view="camera" aria-pressed="false" title="Preview the shot (3)"><i data-icon="camera"></i>Camera</button>
+            <button data-view="walk" aria-pressed="false" title="Walk through the room (4)"><i data-icon="walk"></i>Walk</button>
+          </nav>
+          <div class="display-tools float">
+            <button data-do="guides" aria-pressed="false" aria-label="Guides" title="Toggle guides (G)"><i data-icon="grid"></i><span>Guides</span></button>
+            <button class="square" data-do="expand" aria-label="Focus view" title="Focus view (F)" aria-pressed="false"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+        <div id="surface" data-view="room">
+          <canvas id="scene" tabindex="0" aria-label="Interactive room. Drag to orbit. Use the Place controls to adjust objects without dragging."></canvas>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+        </div>
+        <div class="view-foot">
+          <div class="hint" id="hint"></div>
+          <div id="walk-pad" class="float" role="group" aria-label="Move around" hidden>
+            <button data-key="a" aria-label="Move left"><i data-icon="left"></i></button>
+            <button data-key="w" aria-label="Move forward"><i data-icon="up"></i></button>
+            <button data-key="s" aria-label="Move back"><i data-icon="down"></i></button>
+            <button data-key="d" aria-label="Move right"><i data-icon="right"></i></button>
+            <button data-key="q" aria-label="Lower view">Q</button>
+            <button data-key="e" aria-label="Raise view">E</button>
+          </div>
+          <div id="lens-tools" class="float" hidden>
+            <button data-do="subject" aria-pressed="true"><i data-icon="face"></i>Subject</button>
+            <button data-do="picture" aria-label="Save current view as PNG" title="Save current view"><i data-icon="picture"></i></button>
+          </div>
+          <div id="zoom" class="float">
+            <button data-do="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button data-do="home" title="Reset view" aria-label="Reset view"><i data-icon="fit"></i></button>
+            <button data-do="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          </div>
+        </div>
+        <div id="problem" role="alert" hidden></div>
+        <div id="notice" role="status" hidden></div>
+      </div>
+      <div class="meters" aria-label="Live measurements">
+        <button data-rig="optic"><i data-icon="aperture"></i><span>Lens<strong id="lens-stat"></strong></span></button>
+        <button data-place="seat"><i data-icon="distance"></i><span>To subject<strong id="distance-stat"></strong></span></button>
+        <button data-rig="softA"><i data-icon="sun"></i><span>Key light<strong id="key-stat"></strong></span></button>
+        <button data-rig="softB"><i data-icon="half"></i><span>Fill light<strong id="fill-stat"></strong></span></button>
+        <button data-rig="softA"><i data-icon="ratio"></i><span>Key : fill<strong id="ratio-stat"></strong></span></button>
+      </div>
+    </section>
+    <aside aria-label="Studio controls">
+      <nav class="tabs" aria-label="Tools">
+        <button data-tab="looks" aria-pressed="true"><i data-icon="tiles"></i>Looks</button>
+        <button data-tab="place" aria-pressed="false"><i data-icon="move"></i>Place</button>
+        <button data-tab="rig" aria-pressed="false"><i data-icon="sliders"></i>Rig</button>
+      </nav>
+      <div id="inspector">
+        <section id="looks">
+          <h2>Studio looks</h2>
+          <p class="intro">Change the set without moving your rig.</p>
+          <div id="look-list"></div>
+          <button class="restore" data-do="restore"><i data-icon="reset"></i>Restore this look</button>
+        </section>
+        <section id="place" hidden></section>
+        <section id="rig" hidden></section>
+        <div id="warning" role="status" hidden></div>
+      </div>
+      <div class="aside-foot">
+        <span id="status"></span>
+        <button data-do="help" title="Controls and shortcuts (?)" aria-label="Controls and shortcuts"><i data-icon="help"></i></button>
+      </div>
+    </aside>
+  </main>
+  <dialog id="space" aria-labelledby="space-title">
+    <form id="dimensions">
+      <div class="row"><h2 id="space-title">Room dimensions</h2><button type="button" data-do="close" aria-label="Close"><i data-icon="close"></i></button></div>
+      <p>Set the inside dimensions in centimeters. The desk and its equipment move together.</p>
+      <div id="room-fields"></div>
+      <div class="actions"><button type="button" data-do="close">Cancel</button><button class="primary" type="submit">Resize room</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="reset-title">
+    <div class="row"><h2 id="reset-title">Reset studio?</h2><button data-do="close" aria-label="Close"><i data-icon="close"></i></button></div>
+    <p>This returns the room, set and equipment to their starting positions. Download a layout first to keep a copy.</p>
+    <div class="actions"><button data-do="close">Cancel</button><button class="primary" data-do="confirm-reset">Reset studio</button></div>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="row"><h2 id="help-title">Controls &amp; shortcuts</h2><button data-do="close" aria-label="Close"><i data-icon="close"></i></button></div>
+    <dl>
+      <dt>1 &nbsp; Room</dt><dd>Drag to orbit, pinch or scroll to zoom. Shift-drag to pan. Select a piece, then drag it to move it.</dd>
+      <dt>2 &nbsp; Plan</dt><dd>Drag pieces from above, or edit their dimensions in Place. Drag the floor to pan.</dd>
+      <dt>3 &nbsp; Camera</dt><dd>See a simulated 16:9 shot. Set the lens and lights in Rig. The subject is a sizing guide, not a webcam.</dd>
+      <dt>4 &nbsp; Walk</dt><dd>Drag to look around. Move with W A S D, lower or raise the view with Q and E.</dd>
+      <dt>G / F</dt><dd>Toggle guides or focus view. Escape exits focus view.</dd>
+      <dt>Ctrl / ⌘ Z</dt><dd>Undo. Add Shift to redo. Press Ctrl / ⌘ S to download the layout.</dd>
+    </dl>
+    <p>Light ratios are estimates, not metering or installation advice. Files and settings stay on this device.</p>
+  </dialog>
+  <noscript>This planner needs JavaScript and WebGL 2. Open this file in a current browser.</noscript>
+  <script>/* application */</script>
+</body>
+</html>

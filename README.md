@@ -1,0 +1,74 @@
+# Studio mixer
+
+Arrange a fictional recording studio, light the subject and check the shot before
+moving any furniture. Five looks change the artwork, colors and decor without
+moving your desk, camera or lights.
+
+**Open `docs/index.html` in a current browser with WebGL 2.** If you use
+**Code > Download ZIP**, extract it first. You can copy just the HTML file to
+another computer. It works offline without a server, account, webcam or install.
+
+## Try a setup
+
+1. Start in **Room** (`1`). Drag to orbit, Shift-drag to pan, and scroll or pinch
+   to zoom. Choose **Looks** to try a different backdrop.
+2. Select the room dimensions at the top (on small screens, **Save > Room
+   dimensions**). Enter inside measurements in centimeters. In **Plan** (`2`),
+   drag pieces or enter exact values in **Place**. Moving the work table moves
+   the seat, camera and lights with it.
+3. Switch to **Camera** (`3`) and try **Seated** and **Standing**. In **Rig**,
+   adjust the lens, aim, light positions, power and color temperature. Toggle
+   **Subject** for a neutral scale guide. The 16:9 preview, lighting estimates
+   and clearance warnings are planning aids, not physical measurements.
+4. Use **Walk** (`4`) to look around. Drag to turn and move with WASD and Q/E
+   or the on-screen controls. `G` toggles guides, `F` toggles focus, `?` shows
+   shortcuts.
+
+**Compare** pins one layout while you edit another. Switch between A and B and
+download each one before reloading if you want both. Only the active layout
+autosaves, and browser storage for local files can vary.
+
+Use **Save > Download layout** to keep a JSON file, then **Save > Open a layout**
+on another machine. **Save current view** exports a clean PNG without the UI
+or guides. Keep personal layouts and images outside the repository.
+
+## Edit and rebuild
+
+Only development needs [Node.js](https://nodejs.org/) **22.12 or newer** with
+npm. The lockfile pins Three.js 0.180.0 and esbuild 0.28.2. From the project root:
+
+| System | If Node.js is missing | Set up or refresh |
+| --- | --- | --- |
+| Windows (PowerShell) | `winget install --id OpenJS.NodeJS.LTS --exact --source winget` | `.\setup.ps1` |
+| macOS (Terminal) | `brew install node` or use the Node.js installer | `bash setup.sh` |
+
+Reopen your terminal after installing Node.js. Both scripts restore locked
+dependencies with `npm ci`, rebuild the standalone page and run the tests.
+For later edits run `npm run build` and `npm test`. Reopen `docs/index.html`;
+download your layout before using **Save > Reset studio** to see new defaults.
+
+### Adapt the example
+
+Try the controls first. To change defaults, open the project root in your editor
+or Copilot and edit `src/`, not the bundled HTML.
+
+| Change | Starting point |
+| --- | --- |
+| Room limits, furniture footprints, desk travel, rig, looks | `src/model.mjs` (`dimensions`, `objects`, `newProject`, `decorate`) |
+| Walls, openings, furniture geometry and scale guide | `src/set.mjs` |
+| Artwork, materials and screen graphics | `src/surfaces.mjs` |
+| View controls, dragging, framing and PNG output | `src/viewport.mjs` |
+| Menus, fields, saving and styling | `src/app.mjs`, `src/inspector.mjs`, `src/shell.html`, `src/style.css` |
+
+The origin is the left end of the backdrop at floor level. X runs right, Y up
+and Z into the room. Keep model footprints and mesh pivots aligned. Use a
+private working copy for real measurements; the sample uses procedural art and
+geometry, not downloaded assets.
+
+## Static hosting
+
+The complete static site is `docs/index.html` and `docs/.nojekyll`. A local
+build does not publish anything. After reviewing the full tree and explicitly
+approving publication, a maintainer can choose **Settings > Pages > Deploy from
+a branch > main > /docs**. A Pages site can be public even for a private
+repository. Never put personal files in `docs/`.
