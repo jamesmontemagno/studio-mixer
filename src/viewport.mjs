@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { clamp, meter, objects, onWall, pose, radians, slotPose } from './model.mjs';
+import { clamp, gear, meter, objects, onWall, pose, radians, slotPose, turn } from './model.mjs';
 import { freeSlots, ideas, slots } from './ideas.mjs';
 import { StudioSet } from './set.mjs';
 
@@ -74,12 +74,17 @@ export class Viewport {
   resize() {
     let width = this.surface.clientWidth, height = this.surface.clientHeight;
     if (width < 1 || height < 1) return;
+    const gap = 12;
     if (this.mode === 'camera') {
-      width = Math.min(width - 24, (height - 10) * 16 / 9);
+      const available = this.surface.dataset.live === 'split' ? (width - 24 - gap) / 2 : width - 24;
+      width = Math.floor(Math.min(available, (height - 10) * 16 / 9) / 16) * 16;
       height = width * 9 / 16;
     }
     this.width = Math.max(1, Math.round(width));
     this.height = Math.max(1, Math.round(height));
+    this.surface.style.setProperty('--frame-width', `${this.width}px`);
+    this.surface.style.setProperty('--frame-height', `${this.height}px`);
+    this.surface.style.setProperty('--frame-gap', `${gap}px`);
     const scale = Math.min(2, Math.max(window.devicePixelRatio, 1));
     this.renderer.setPixelRatio(scale);
     this.renderer.setSize(this.width, this.height);
@@ -174,7 +179,7 @@ export class Viewport {
         const { camera, heading, pitch, vertical } = meter(this.project);
         lens.fov = vertical;
         lens.position.set(camera.x, camera.y, camera.z);
-        lens.rotation.set(-pitch * radians, heading * radians, 0, 'YXZ');
+        lens.rotation.set(-pitch * radians, heading * radians, camera.rot * radians, 'YXZ');
       } else {
         const p = this.walk;
         lens.fov = 66;
@@ -302,13 +307,18 @@ export class Viewport {
     const p = pose(project, id);
     const width = (p.width ?? objects[id].width) * (p.size ?? 100) / 100;
     const depth = (p.depth ?? objects[id].depth) * (p.size ?? 100) / 100;
+    const wall = onWall(id);
     const pts = [];
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) {
-      const angle = (p.rot ?? 0) * radians;
       const x = i * (width / 2 + 3), z = j * (depth / 2 + 3);
-      pts.push(onWall(id) && !top
-        ? screen(p.x + x, p.y + j * (objects[id].height * p.size / 200 + 3), (p.z ?? 7) + depth / 2)
-        : screen(p.x + x * Math.cos(angle) + z * Math.sin(angle), p.y + 2, (p.z ?? 7) + z * Math.cos(angle) - x * Math.sin(angle)));
+      const rot = gear.includes(id) && id !== 'seat' ? 0 : p.rot;
+      if (wall) {
+        const offset = turn(x, j * (objects[id].height * p.size / 200 + 3), -rot);
+        pts.push(screen(p.x + offset.x, p.y + offset.z, p.z + (top ? z : depth / 2)));
+      } else {
+        const offset = turn(x, z, rot);
+        pts.push(screen(p.x + offset.x, p.y + 2, p.z + offset.z));
+      }
     }
     path(pts, '#fffef8', 4.5);
     path(pts, '#fd5523', 2.3, '#ff66280c');
@@ -385,7 +395,7 @@ export class Viewport {
     };
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('pointerdown', e => {
-      if (this.mode === 'camera' || !this.camera) return;
+      if (!this.camera) return;
       el.setPointerCapture(e.pointerId);
       touches.set(e.pointerId, e);
       if (touches.size > 1) {
@@ -396,10 +406,10 @@ export class Viewport {
         return;
       }
       const pan = e.shiftKey || e.button === 2;
-      const id = pan || this.mode === 'walk' ? null : this.pick(e);
+      const id = pan ? null : this.pick(e);
       const movable = id && (this.mode === 'plan' || this.selected === id);
       const plane = id && onWall(id) && this.mode === 'room' ? rear : floor;
-      const start = movable && this.rayAt(e).ray.intersectPlane(plane, unit());
+      const start = movable && ['room', 'plan'].includes(this.mode) && this.rayAt(e).ray.intersectPlane(plane, unit());
       action = { x: e.clientX, y: e.clientY, pan, id, plane, start,
         part: id && pose(this.project, id), source: this.project.items[id] };
     });
@@ -416,6 +426,7 @@ export class Viewport {
       const dx = e.clientX - action.x, dy = e.clientY - action.y;
       if (!action.drag && Math.hypot(dx, dy) < 4) return;
       action.drag = true;
+      if (this.mode === 'camera') return;
       if (action.start) {
         const current = this.rayAt(e).ray.intersectPlane(action.plane, unit());
         if (!current) return;
@@ -428,6 +439,11 @@ export class Viewport {
         const patch = { x: action.part.x + delta.x };
         if (action.plane === rear) patch.y = action.part.y + delta.y;
         else if (!onWall(action.id)) patch.z = action.part.z + delta.z;
+        if (gear.includes(action.id)) {
+          const offset = turn(delta.x, delta.z, -this.project.items.station.rot);
+          patch.x = action.source.x + offset.x;
+          patch.z = action.source.z + offset.z;
+        }
         if (ideas[action.id]?.kind === 'shelf') {
           this.drop = this.dropTargets(action.id, patch.x, action.part.y, patch.z);
         }

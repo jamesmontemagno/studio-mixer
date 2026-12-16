@@ -67,6 +67,10 @@ export function fieldBounds(project, id, field) {
 function fields(title, names, id) {
   return `<div class="parameters"><h3>${title}</h3>${names.map(field => {
     let label = field === 'y' && id === 'seat' ? 'Eye height' : labels[field];
+    if (field === 'rot' && id === 'optic') label = 'Camera roll';
+    if (field === 'rot' && ['softA', 'softB'].includes(id)) label = 'Swivel from subject';
+    if (gear.includes(id) && field === 'x') label = 'Side position on rig';
+    if (gear.includes(id) && field === 'z') label = 'Depth position on rig';
     if (field === 'y' && ideas[id]) label = ideas[id].kind === 'wall' ? 'Center height' : 'Base height';
     return `<div class="field"><div class="row"><label for="value-${field}">${label}</label>
         <span class="value"><input type="number" id="value-${field}" data-field="${field}" step="1">
@@ -111,8 +115,8 @@ export function buildInspector(project, tab, id) {
           ${freeSlots(project, id).map(key => `<option value="${key}">${slots[key].label}</option>`).join('')}</select>
         <p class="surface-note">Attached pieces move with the surface. Edit a position to release.</p>` : ''}
       ${fields('Position', available(['x', 'z', 'y']), id)}
-      ${size.length ? fields(id === 'station' ? 'Table dimensions' : 'Adjust', size, id) : ''}
-      ${id === 'station' ? '<p class="info">Moving the table also moves the chair, camera and lights. Standing lift raises the entire rig.</p>' : ''}
+      ${size.length ? fields(id === 'station' ? 'Table setup' : 'Adjust', size, id) : ''}
+      ${id === 'station' ? '<p class="info">Moving or rotating the table also moves the chair, camera and lights. Standing lift raises the entire rig.</p>' : ''}
       ${id === 'seat' ? '<p class="info">The chair is tucked away when standing. The eye mark still controls framing.</p>' : ''}
       ${['optic', 'softA', 'softB'].includes(id) ? `<button class="jump" data-rig="${id}">Edit in Rig ${icon('right')}</button>` : ''}
       <button class="jump" data-do="room-size">${icon('frame')}Room dimensions</button>`;
@@ -123,7 +127,8 @@ export function buildInspector(project, tab, id) {
         ${[['optic', 'Lens'], ['softA', 'Key'], ['softB', 'Fill']].map(([key, label]) =>
           `<button data-rig="${key}" aria-pressed="${key === id}">${label}</button>`).join('')}
       </div>${switches(project, id)}<div class="inline" id="readout"></div>
-      ${lens ? fields('Framing', Object.keys(lensLimits), id) : fields('Light output', ['power', 'kelvin'], id)}
+      ${lens ? fields('Framing', [...Object.keys(lensLimits), 'rot'], id)
+        : fields('Light output & aim', ['power', 'kelvin', 'rot'], id)}
       ${fields('Position', ['x', 'z', 'y'], id)}
       <p class="info">${lens ? '36 mm sensor width, 16:9 crop. Pan and tilt adjust automatic aim. Positive tilt points down.'
         : 'Angles are relative to the camera and eye mark. The ratio estimates relative light from power and distance.'}</p>`;

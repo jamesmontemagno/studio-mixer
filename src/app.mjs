@@ -1,8 +1,9 @@
 import { Viewport } from './viewport.mjs';
 import { icon } from './icons.mjs';
+import { LiveCamera } from './live-camera.mjs';
 import { angle, buildInspector, distance, fieldBounds, filterIdeas, ideaCards, lookCards, updateInspector } from './inspector.mjs';
 import {
-  addIdea, clamp, conflicts, lensLimits, meter, mount, newProject, parseProject, place, removeIdea, resetItem,
+  addIdea, clamp, conflicts, legacyStorageKey, lensLimits, meter, mount, newProject, parseProject, place, removeIdea, resetItem,
   resizeRoom, roomLimits, setLook, storageKey
 } from './model.mjs';
 
@@ -14,6 +15,7 @@ const past = [], future = [];
 let project = newProject(), alternate = null, side = 'A', before = null;
 let tab = 'looks', chosen = 'station', device = 'optic', view, menu, noticeTimer;
 let ideasTop = 0;
+let live, liveMode = 'split';
 const target = () => tab === 'rig' ? device : chosen;
 
 function notify(message) {
@@ -44,9 +46,14 @@ function persist() {
 function restore() {
   try {
     const text = localStorage.getItem(storageKey);
-    if (text) project = parseProject(text);
-    else persist();
-    if (text) storageStatus(true);
+    if (text) {
+      project = parseProject(text);
+      storageStatus(true);
+    } else {
+      const legacy = localStorage.getItem(legacyStorageKey);
+      if (legacy) project = parseProject(legacy);
+      persist();
+    }
   } catch {
     storageStatus(false);
     notify('The saved layout could not be loaded. Starting with a temporary studio.');
@@ -117,9 +124,9 @@ function end(rebuild = false) {
 
 function edit(change) {
   begin();
-  const previous = project;
+  const previous = project, look = project.look, ids = Object.keys(project.items).join();
   change();
-  end(project !== previous || !project.items[chosen]);
+  end(project !== previous || project.look !== look || Object.keys(project.items).join() !== ids || !project.items[chosen]);
 }
 
 function history(from, to) {
@@ -132,6 +139,10 @@ function history(from, to) {
 }
 
 function switchView(mode) {
+  if (mode !== 'camera' && view.mode === 'camera') {
+    if (menu?.dataset.menu === 'live-menu') closeMenu();
+    live.stop();
+  }
   view.modeTo(mode);
   for (const btn of all('button[data-view]')) pressed(btn, btn.dataset.view === mode);
   pressed(action('guides'), view.guides[mode]);
@@ -148,6 +159,31 @@ function switchView(mode) {
   const [symbol, first, second] = hints[mode];
   el('hint').innerHTML = `${icon(symbol)}${first}<span></span>${second}`;
   el('scene').setAttribute('aria-label', `${mode} view. ${first}. ${second}. Use Place to edit without dragging.`);
+}
+
+function showLiveMode() {
+  for (const button of all('[data-live-mode]')) pressed(button, button.dataset.liveMode === liveMode);
+  el('live-opacity-control').hidden = liveMode !== 'overlay';
+  el('live-frame').hidden = !live.active;
+  const surface = el('surface');
+  const mode = live.active ? liveMode : '';
+  if (surface.dataset.live !== mode) {
+    surface.dataset.live = mode;
+    view.resize();
+  }
+}
+
+function updateLive(message, pending) {
+  const select = el('live-device');
+  const previous = live.active ? live.device : select.value;
+  select.replaceChildren(new Option('Default camera', ''), ...live.devices.map((camera, i) =>
+    new Option(camera.label || `Camera ${i + 1}`, camera.deviceId)));
+  if (live.devices.some(camera => camera.deviceId === previous)) select.value = previous;
+  select.disabled = !!pending || !live.devices.length;
+  el('live-status').textContent = message;
+  action('live-start').hidden = live.active || !!pending;
+  action('live-stop').hidden = !live.active && !pending;
+  showLiveMode();
 }
 
 function focusView(enabled) {
@@ -222,7 +258,7 @@ const commands = {
     showPanel('looks');
     switchView('room');
   },
-  restore: () => edit(() => setLook(project, project.look)),
+  restore: () => { edit(() => setLook(project, project.look)); showPanel(tab, target(), false); },
   ideas: () => showPanel('ideas'),
   locate: () => {
     switchView('room');
@@ -248,6 +284,8 @@ const commands = {
   home: () => view.home(),
   in: () => view.adjustZoom(1.18),
   out: () => view.adjustZoom(1 / 1.18),
+  'live-start': () => live.start(el('live-device').value),
+  'live-stop': () => live.stop(),
   pin: () => {
     edit(() => { alternate = structuredClone(project); side = 'B'; });
     notify('A pinned. Edit B, then use Compare to switch.');
@@ -289,11 +327,12 @@ function bind() {
   document.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (button?.dataset.menu) { toggleMenu(button); return; }
-    if (button || !e.target.closest('.popover')) closeMenu();
+    if (!e.target.closest('.popover') || (button && menu?.dataset.menu !== 'live-menu')) closeMenu();
     if (!button) return;
     const data = button.dataset;
     if (data.do) commands[data.do]();
     if (data.view) switchView(data.view);
+    if (data.liveMode) { liveMode = data.liveMode; showLiveMode(); }
     if (data.tab) showPanel(data.tab);
     if (data.filter) {
       filterIdeas(project, data.filter === 'placed' && button.getAttribute('aria-pressed') === 'true' ? 'all' : data.filter);
@@ -318,6 +357,12 @@ function bind() {
     view.home();
   });
   el('file').addEventListener('change', openFile);
+  el('live-device').addEventListener('change', e => { if (live.active) live.start(e.target.value); });
+  el('live-opacity').addEventListener('input', e => {
+    el('surface').style.setProperty('--live-opacity', e.target.valueAsNumber / 100);
+    e.target.style.setProperty('--progress', `${e.target.value}%`);
+  });
+  window.addEventListener('pagehide', () => live.stop());
   el('inspector').addEventListener('input', e => {
     if (e.target.type === 'range') changeField(e.target);
   });
@@ -390,6 +435,8 @@ function start() {
     },
     drag(id, patch) { place(project, id, patch); redraw(); }
   });
+  live = new LiveCamera({ media: navigator.mediaDevices, video: el('live-video'), update: updateLive });
+  live.stop();
   bind();
   switchView('room');
   showPanel('looks');
