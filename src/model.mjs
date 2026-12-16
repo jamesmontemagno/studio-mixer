@@ -123,7 +123,7 @@ function baseProject(look, room) {
     items: {
       station: { x, z, width: 192, depth: 82, y: 76, travel: 40, rot: 0 },
       seat: { x: x - 9, z: z - 94, y: 127, rot: 0 },
-      optic: { x: x + 14, z: z + 28, y: 128, rot: 0 },
+      optic: { x: x + 14, z: z + 28, y: 136, rot: 0 },
       softA: { x: x - 87, z: z - 9, y: 168, power: 78, kelvin: 4700, rot: 0, on: true },
       softB: { x: x + 87, z: z + 3, y: 149, power: 43, kelvin: 5500, rot: 0, on: true },
       ...decorate(look, room)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   addIdea, conflicts, dimensions, footprint, gear, looks, meter, mount, newProject,
-  onWall, parseProject, place, pose, removeIdea, resetItem, resizeRoom, roomLimits, setLook
+  onWall, parseProject, place, pose, radians, removeIdea, resetItem, resizeRoom, roomLimits, setLook
 } from '../src/model.mjs';
 import { ideas, slots } from '../src/ideas.mjs';
 
@@ -71,6 +71,30 @@ test('the table moves the whole rig; changing height preserves framing and light
   assert.deepEqual(after.fill, fill);
   resetItem(project, 'optic');
   assert.equal(project.items.optic.x - project.items.station.x, newProject().items.optic.x - before.station.x);
+});
+
+test('the default camera frame clears the desk monitor in both positions', () => {
+  const project = newProject();
+  for (const raised of [false, true]) {
+    project.raised = raised;
+    const table = pose(project, 'station');
+    const { camera, heading, pitch, vertical } = meter(project);
+    const yaw = heading * radians;
+    const drop = Math.tan((pitch + vertical / 2) * radians);
+    // Test the far top corners of the monitor housing from StudioSet.desk().
+    for (const x of [-34.5, 34.5]) {
+      const forward = (camera.x - table.x - x) * Math.sin(yaw)
+        + (camera.z - table.z - 17.5) * Math.cos(yaw);
+      const clearance = camera.y - forward * drop - (table.y + 45);
+      assert.ok(clearance >= 5, `${raised ? 'Standing' : 'Seated'} clearance: ${clearance.toFixed(2)} cm`);
+    }
+  }
+});
+
+test('a saved layout retains the previous default camera height', () => {
+  const project = newProject();
+  place(project, 'optic', { y: 128 });
+  assert.equal(roundTrip(project).items.optic.y, 128);
 });
 
 test('resizing preserves custom placement; a new look replaces decor but not the rig', () => {

@@ -24,6 +24,8 @@ tab without leaving your layout.
    adjust the lens, aim, light positions, power and color temperature. Toggle
    **Subject** for a neutral scale guide. The 16:9 preview, lighting estimates
    and clearance warnings are planning aids, not physical measurements.
+   Fresh or reset layouts start at a seated camera height of 136 cm to clear
+   the monitor. Saved layouts keep their height; adjust it in **Rig > Lens > Height**.
 4. Use **Walk** (`4`) to look around. Drag to turn and move with WASD and Q/E
    or the on-screen controls. `G` toggles guides, `F` toggles focus, `?` shows
    shortcuts.
