@@ -499,7 +499,7 @@ export class StudioSet {
 
   update(project) {
     const table = pose(project, 'station'), eye = pose(project, 'seat');
-    const { heading, pitch } = meter(project);
+    const { heading, pitch, camera } = meter(project);
     const occupied = new Set();
     for (const [id, p] of Object.entries(project.items)) {
       if (!ideas[id] || !p.on) continue;
@@ -522,7 +522,7 @@ export class StudioSet {
       const item = pose(project, id);
       const raised = ideas[id] || id === 'printSet' || (gear.includes(id) && id !== 'seat');
       part.position.set(item.x, raised ? item.y : 0, item.z ?? 7);
-      part.rotation.y = (item.rot ?? 0) * radians;
+      part.rotation.set(0, onWall(id) ? 0 : item.rot * radians, onWall(id) ? item.rot * radians : 0);
       part.scale.setScalar((item.size ?? 100) / 100);
       part.visible = item.on !== false;
     }
@@ -532,10 +532,11 @@ export class StudioSet {
       riser.position.y = (table.y + 44) / 2;
     });
     this.desktop.position.set(table.x, table.y, table.z);
+    this.desktop.rotation.y = table.rot * radians;
     this.top.scale.set(table.width / 192, 1, table.depth / 82);
     this.items.seat.visible = !project.raised;
     this.form.position.set(eye.x, eye.y, eye.z);
-    this.form.rotation.y = Math.atan2(project.items.optic.x - eye.x, project.items.optic.z - eye.z);
+    this.form.rotation.y = Math.atan2(camera.x - eye.x, camera.z - eye.z);
     for (const [id, pole] of Object.entries(this.poles)) {
       const device = this.items[id], point = device.position;
       if (id === 'optic') device.lookAt(point.x - Math.sin(heading * radians),
@@ -544,10 +545,15 @@ export class StudioSet {
       pole.position.set(point.x, (point.y + table.y) / 2, point.z);
       pole.scale.y = point.y - table.y;
       pole.visible = device.visible;
-      if (id === 'optic') continue;
+      if (id === 'optic') {
+        device.rotateZ(-project.items.optic.rot * radians);
+        continue;
+      }
       const { lamp, diffuser } = this.lamps[id];
       const { power, kelvin } = project.items[id];
+      device.rotateOnWorldAxis(T.Object3D.DEFAULT_UP, project.items[id].rot * radians);
       lamp.target.position.set(eye.x, eye.y, eye.z);
+      lamp.target.position.sub(point).applyAxisAngle(T.Object3D.DEFAULT_UP, project.items[id].rot * radians).add(point);
       lamp.color.set('#ffaf61').lerp(new T.Color('#fff7ef'), Math.min(1, (kelvin - 2700) / 2500));
       if (kelvin > 5200) lamp.color.lerp(new T.Color('#b9d8ff'), (kelvin - 5200) / 1800);
       lamp.intensity = power * 390;

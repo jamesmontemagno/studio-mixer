@@ -4,37 +4,38 @@ import { freeSlots, ideas, slots } from './ideas.mjs';
 export const dimensions = { width: 540, depth: 450, height: 320 };
 export const roomLimits = { width: [480, 760], depth: [390, 650], height: [270, 410] };
 export const lensLimits = { focal: [20, 85], pan: [-20, 20], tilt: [-15, 15] };
-export const storageKey = 'studio-mixer:paper-stage:1';
+export const storageKey = 'studio-mixer:paper-stage:2';
+export const legacyStorageKey = 'studio-mixer:paper-stage:1';
 export const radians = Math.PI / 180;
 export const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
 
 export const looks = {
   sun: {
-    name: 'Sunroom', description: 'Warm oak, a sunset print and a splash of teal.',
+    name: 'Sunroom', description: 'Warm oak, a tangerine lamp and trailing greenery.',
     wall: '#eadcca', side: '#f4ede1', timber: '#b98052', fabric: '#297a76',
     rug: '#e2c6a1', slat: '#b66b3d', bulb: '#ffc072',
     swatches: ['#f4e8cc', '#ff632c', '#f3ab25', '#166c68', '#183a38']
   },
   dusk: {
-    name: 'Ultraviolet', description: 'Indigo walls, electric lilac and a glowing orb.',
+    name: 'Ultraviolet', description: 'Indigo walls, a retro arcade and an amber light bar.',
     wall: '#44466c', side: '#8a90ad', timber: '#815553', fabric: '#ab87db',
     rug: '#737899', slat: '#282c45', bulb: '#ff89bb',
     swatches: ['#201d50', '#ba90ff', '#fa7e9b', '#5876ef', '#ffd6b3']
   },
   grove: {
-    name: 'Greenhouse', description: 'A leafy diptych, soft linen and olive velvet.',
+    name: 'Greenhouse', description: 'A leafy diptych, rice-paper lighting and a sea-glass vase.',
     wall: '#89a18b', side: '#e4e3ce', timber: '#d0a16e', fabric: '#e1a63a',
     rug: '#d6d4b9', slat: '#4a695b', bulb: '#ffe79f',
     swatches: ['#f8efd6', '#f7ab33', '#87aa74', '#176453', '#164136']
   },
   press: {
-    name: 'Paper pop', description: 'A graphic triptych with cobalt and citrus.',
+    name: 'Paper pop', description: 'A graphic triptych, vinyl display and a record crate.',
     wall: '#ecdfb9', side: '#f6f2e7', timber: '#dbaa6f', fabric: '#375cca',
     rug: '#d4c5ac', slat: '#db5330', bulb: '#ffce69',
     swatches: ['#fff4dc', '#f94730', '#f8c32e', '#254acc', '#1a2728']
   },
   earth: {
-    name: 'Soft clay', description: 'Sculptural shapes in sand, rust and chalk.',
+    name: 'Soft clay', description: 'A sunset study, oak slats and an opal lamp on a plinth.',
     wall: '#cc8a72', side: '#efceae', timber: '#996348', fabric: '#e1b094',
     rug: '#f1d8b5', slat: '#8d5343', bulb: '#ffe0a3',
     swatches: ['#f6e7d4', '#bd5337', '#df976f', '#8d5548', '#4d3430']
@@ -60,6 +61,15 @@ export const objects = {
 export const gear = ['seat', 'optic', 'softA', 'softB'];
 const lights = ['softA', 'softB'];
 export const onWall = id => id === 'printSet' || objects[id].kind === 'wall';
+const rotation = [-180, 180];
+
+const accents = {
+  sun: [['citrus', .74, .24], ['pothos', 'case4L'], ['clock', .77, 212]],
+  dusk: [['pegArcade', .87, .33], ['amber', .42, 226], ['games', 'consoleLeft']],
+  grove: [['paper', .38, .23], ['seaGlass', 'consoleRight'], ['pipePot', 'case4R']],
+  press: [['crate', .76, .31], ['vinyl', .52, 244], ['tinyMic', 'consoleLeft']],
+  earth: [['plinth', .63, .22], ['opal', 'pedestal'], ['sunset', .70, 171], ['oakStrip', .94, 139]]
+};
 
 function maxCarpet(room) {
   const { width, depth } = objects.textile;
@@ -78,7 +88,7 @@ function decorate(look, room) {
   const center = Math.round(w / 2);
   const prints = { sun: 18, dusk: -42, grove: -7, press: 10, earth: -32 };
   const set = {
-    printSet: { x: center + prints[look], y: 151, size: look === 'press' ? 112 : 100, on: true },
+    printSet: { x: center + prints[look], y: 151, rot: 0, size: look === 'press' ? 112 : 100, on: true },
     lowboard: furnishing(center + (west ? 5 : -17), 31),
     stacker: furnishing(west ? 77 : w - 77, 32),
     fronds: furnishing(west ? w - 66 : 62, look === 'grove' ? 75 : 55, west ? -13 : 15),
@@ -99,26 +109,55 @@ function decorate(look, room) {
 }
 
 export function newProject(look = 'sun', room = dimensions) {
+  const project = baseProject(look, room);
+  addAccents(project);
+  return project;
+}
+
+function baseProject(look, room) {
   const x = Math.round(room.width / 2);
   const z = Math.round(room.depth * 0.70);
   return {
-    format: 'paper-stage/1', look, room: { ...room }, raised: false,
+    format: 'paper-stage/2', look, room: { ...room }, raised: false,
     lens: { focal: 35, pan: 0, tilt: 0 },
     items: {
-      station: { x, z, width: 192, depth: 82, y: 76, travel: 40 },
-      seat: { x: x - 9, z: z - 94, y: 127 },
-      optic: { x: x + 14, z: z + 28, y: 128 },
-      softA: { x: x - 87, z: z - 9, y: 168, power: 78, kelvin: 4700, on: true },
-      softB: { x: x + 87, z: z + 3, y: 149, power: 43, kelvin: 5500, on: true },
+      station: { x, z, width: 192, depth: 82, y: 76, travel: 40, rot: 0 },
+      seat: { x: x - 9, z: z - 94, y: 127, rot: 0 },
+      optic: { x: x + 14, z: z + 28, y: 128, rot: 0 },
+      softA: { x: x - 87, z: z - 9, y: 168, power: 78, kelvin: 4700, rot: 0, on: true },
+      softB: { x: x + 87, z: z + 3, y: 149, power: 43, kelvin: 5500, rot: 0, on: true },
       ...decorate(look, room)
     }
   };
 }
 
 export function setLook(project, look) {
+  for (const [id] of [...accents[project.look]].reverse()) {
+    const item = project.items[id];
+    if (!item?.preset) continue;
+    if (Object.values(project.items).some(p => p.slot && slots[p.slot].host === id)) delete item.preset;
+    else delete project.items[id];
+  }
   project.look = look;
   Object.assign(project.items, decorate(look, project.room));
   rehomeAccents(project);
+  addAccents(project);
+}
+
+function addAccents(project) {
+  const { width, depth } = project.room;
+  for (const [id, position, along] of accents[project.look]) {
+    if (project.items[id]) continue;
+    if (typeof position === 'string') {
+      if (!freeSlots(project, id).includes(position)) continue;
+      mount(project, id, position);
+    } else {
+      project.items[id] = onWall(id) ? { x: width * position, y: along, rot: 0, size: 100, on: true }
+        : furnishing(width * position, depth * along, ideas[id].rot);
+      constrain(project, id);
+    }
+    project.items[id].preset = true;
+  }
 }
 
 function span(w, d, rot = 0, size = 100) {
@@ -130,7 +169,18 @@ function span(w, d, rot = 0, size = 100) {
 
 export function footprint(project, id) {
   const item = pose(project, id), spec = objects[id];
+  if (onWall(id)) return { width: wallSpan(id, item).width, depth: spec.depth * item.size / 100 };
   return span(item.width ?? spec.width, item.depth ?? spec.depth, item.rot, item.size);
+}
+
+function wallSpan(id, item) {
+  const { width, height } = objects[id];
+  return span(width, height, item.rot, item.size);
+}
+
+export function turn(x, z, degrees) {
+  const c = Math.cos(degrees * radians), s = Math.sin(degrees * radians);
+  return { x: x * c + z * s, z: z * c - x * s };
 }
 
 export function limits(project, id) {
@@ -138,24 +188,34 @@ export function limits(project, id) {
   const station = project.items.station, item = project.items[id];
   const { x, z } = station;
   const half = station.width / 2;
-  if (id === 'station') return {
-    x: [half + 42, width - half - 42], z: [186, depth - 72],
-    width: [154, 236], depth: [68, 96], y: [67, 85], travel: [22, 50]
-  };
-  if (id === 'seat') return { x: [x - 53, x + 53], z: [z - 132, z - 73], y: [108, 149] };
+  if (id === 'station') {
+    const desk = span(station.width, station.depth, station.rot);
+    const seats = [-53, 53].flatMap(dx => [-132, -73].map(dz => turn(dx, dz, station.rot)));
+    const clearance = Math.ceil(Math.hypot(objects.seat.width, objects.seat.depth) / 2) + 2;
+    return {
+      x: [Math.max(half + 42, desk.width / 2 + 2, clearance - Math.min(...seats.map(p => p.x))),
+        width - Math.max(half + 42, desk.width / 2 + 2, clearance + Math.max(...seats.map(p => p.x)))],
+      z: [186, depth - Math.max(72, desk.depth / 2 + 2, clearance + Math.max(...seats.map(p => p.z)))],
+      width: [154, 236], depth: [68, 96], y: [67, 85], travel: [22, 50], rot: rotation
+    };
+  }
+  if (id === 'seat') return { x: [x - 53, x + 53], z: [z - 132, z - 73], y: [108, 149], rot: rotation };
   if (id === 'optic') return {
-    x: [x - half + 16, x + half - 16], z: [z + 3, z + station.depth / 2 - 4], y: [104, 177]
+    x: [x - half + 16, x + half - 16], z: [z + 3, z + station.depth / 2 - 4], y: [104, 177], rot: rotation
   };
   if (lights.includes(id)) return {
     x: id === 'softA' ? [x - half + 4, x - 38] : [x + 38, x + half - 4],
     z: [z - station.depth / 2 + 5, z + station.depth / 2 - 5],
-    y: [112, Math.min(206, height - station.travel - 19)], power: [0, 100], kelvin: [2700, 7000]
+    y: [112, Math.min(206, height - station.travel - 19)], power: [0, 100], kelvin: [2700, 7000], rot: rotation
   };
   const spec = objects[id], box = footprint(project, id);
   const ranges = { x: [box.width / 2 + 2, width - box.width / 2 - 2], size: [65, 125] };
   if (onWall(id)) {
-    const top = id === 'rail' ? slots.railMid.y + slots.railMid.height : spec.height / 2;
-    return { ...ranges, y: [spec.height * item.size / 200 + 10, height - top * item.size / 100 - 8] };
+    const halfHeight = wallSpan(id, item).depth / 2;
+    const top = id === 'rail' ? Math.max(halfHeight,
+      (Math.abs(Math.sin(item.rot * radians)) * spec.width / 2
+        + Math.abs(Math.cos(item.rot * radians)) * slots.railMid.y + slots.railMid.height) * item.size / 100) : halfHeight;
+    return { ...ranges, y: [halfHeight + 10, height - top - 8], rot: rotation };
   }
   if (spec.kind === 'shelf') {
     ranges.y = [0, height - spec.height * pose(project, id).size / 100];
@@ -167,7 +227,7 @@ export function limits(project, id) {
     }
   }
   if (id === 'textile') ranges.size[1] = maxCarpet(project.room);
-  return { ...ranges, z: [box.depth / 2 + 2, depth - box.depth / 2 - 2], rot: [-180, 180] };
+  return { ...ranges, z: [box.depth / 2 + 2, depth - box.depth / 2 - 2], rot: rotation };
 }
 
 function constrain(project, id) {
@@ -177,7 +237,7 @@ function constrain(project, id) {
   };
   // Position limits depend on the final shape, not the raw edit.
   if (item.slot) {
-    fit('rot', [-180, 180]);
+    fit('rot', rotation);
     fit('size', limits(project, id).size);
     return;
   }
@@ -199,6 +259,7 @@ export function place(project, id, patch) {
     project.items[id] = item;
   }
   const { x, z } = item;
+  delete item.preset;
   Object.assign(item, patch);
   constrain(project, id);
   if (patch.on === false) rehomeAccents(project);
@@ -228,7 +289,7 @@ export function mount(project, id, key, source = project.items[id]) {
 export function addIdea(project, id) {
   const spec = ideas[id], { width, depth } = project.room;
   if (project.items[id]) {
-    project.items[id].on = true;
+    if (!project.items[id].on) place(project, id, { on: true });
     return;
   }
   if (spec.kind === 'shelf') {
@@ -239,7 +300,7 @@ export function addIdea(project, id) {
     }
   }
   const mirror = project.items.stacker.on && project.items.stacker.x > width / 2;
-  const item = onWall(id) ? { x: width * (mirror ? 1 - spec.across : spec.across), y: spec.y, size: 100, on: true }
+  const item = onWall(id) ? { x: width * (mirror ? 1 - spec.across : spec.across), y: spec.y, rot: 0, size: 100, on: true }
     : furnishing(width * (spec.across ?? .5), depth * (spec.along ?? .2), spec.rot);
   if (spec.kind === 'shelf') item.y = 0;
   project.items[id] = item;
@@ -250,10 +311,11 @@ export function addIdea(project, id) {
 function rehomeAccents(project) {
   for (const [id, item] of Object.entries(project.items)) {
     if (!item.slot || project.items[slots[item.slot].host]?.on) continue;
-    const { on, rot, size } = item;
+    const { on, rot, size, preset } = item;
     delete project.items[id];
     addIdea(project, id);
     Object.assign(project.items[id], { on, rot, size });
+    if (preset) project.items[id].preset = true;
     constrain(project, id);
   }
 }
@@ -265,12 +327,19 @@ export function removeIdea(project, id) {
 }
 
 export function resetItem(project, id) {
+  const fresh = newProject(project.look, project.room);
   if (ideas[id]) {
     delete project.items[id];
-    addIdea(project, id);
+    const preset = fresh.items[id];
+    if (preset?.slot && freeSlots(project, id).includes(preset.slot)) {
+      mount(project, id, preset.slot, preset);
+      project.items[id].preset = true;
+    }
+    else if (preset && !preset.slot) project.items[id] = preset;
+    else addIdea(project, id);
+    rehomeAccents(project);
     return;
   }
-  const fresh = newProject(project.look, project.room);
   if (gear.includes(id)) place(fresh, 'station', project.items.station);
   place(project, id, fresh.items[id]);
 }
@@ -287,18 +356,26 @@ export function resizeRoom(project, room) {
     for (const axis of ['x', 'z']) {
       if (axis in item) patch[axis] = item[axis] === from[id]?.[axis] ? to[id][axis] : item[axis] * scale[axis];
     }
+    if (item.preset && onWall(id)) patch.y = to[id].y;
     if (id === 'textile' && item.size === from[id].size) patch.size = to[id].size;
+    const preset = item.preset;
     place(project, id, patch);
+    if (preset) item.preset = true;
   }
 }
 
 export function slotPose(project, key) {
   const slot = slots[key], host = pose(project, slot.host);
   const scale = host.size / 100, rot = host.rot ?? 0;
-  const c = Math.cos(rot * radians), s = Math.sin(rot * radians);
+  if (onWall(slot.host)) {
+    const offset = turn(slot.x, slot.y, -rot);
+    return { x: host.x + offset.x * scale, y: host.y + offset.z * scale,
+      z: host.z + slot.z * scale, rot: 0, scale };
+  }
+  const offset = turn(slot.x, slot.z, rot);
   return {
-    x: host.x + (slot.x * c + slot.z * s) * scale, y: host.y + slot.y * scale,
-    z: host.z + (slot.z * c - slot.x * s) * scale, rot, scale
+    x: host.x + offset.x * scale, y: host.y + slot.y * scale,
+    z: host.z + offset.z * scale, rot, scale
   };
 }
 
@@ -310,6 +387,12 @@ export function pose(project, id) {
   }
   if (ideas[id]?.kind === 'wall') return { ...p, z: 5 + ideas[id].depth * p.size / 200 };
   const rise = project.raised && (gear.includes(id) || id === 'station') ? project.items.station.travel : 0;
+  if (gear.includes(id)) {
+    const table = project.items.station;
+    const offset = turn(p.x - table.x, p.z - table.z, table.rot);
+    return { ...p, x: table.x + offset.x, z: table.z + offset.z, y: p.y + rise,
+      rot: id === 'seat' ? p.rot + table.rot : p.rot };
+  }
   return { ...p, y: (p.y ?? 0) + rise };
 }
 
@@ -322,7 +405,7 @@ export function meter(project) {
   function light(id) {
     const p = pose(project, id), range = Math.hypot(distance(p), p.y - eye.y);
     return {
-      azimuth: azimuth(p) - heading, elevation: Math.atan2(p.y - eye.y, distance(p)) / radians,
+      azimuth: (azimuth(p) - heading + 540) % 360 - 180, elevation: Math.atan2(p.y - eye.y, distance(p)) / radians,
       range, level: p.on ? p.power / (range * range) : 0
     };
   }
@@ -340,7 +423,7 @@ function floorBoxes(project) {
   return Object.keys(project.items).filter(id => !['optic', ...lights, 'textile'].includes(id) && !onWall(id)
     && project.items[id].on !== false && !(id === 'seat' && project.raised)
     && !project.items[id].slot && !(ideas[id]?.kind === 'shelf' && project.items[id].y > 0))
-    .map(id => ({ id, ...project.items[id], ...footprint(project, id) }));
+    .map(id => ({ id, ...pose(project, id), ...footprint(project, id) }));
 }
 
 const overlaps = (a, b, gap = 0) => Math.abs(a.x - b.x) * 2 < a.width + b.width + gap * 2
@@ -353,7 +436,7 @@ function findSpace(project, id) {
   const boxes = wall ? Object.entries(project.items)
     .filter(([key, p]) => p.on && (onWall(key) || (['stacker', 'lowboard'].includes(key) && p.z < 60)))
     .map(([key, p]) => {
-      const height = (objects[key].height ?? (key === 'lowboard' ? 96 : 210)) * p.size / 100;
+      const height = onWall(key) ? wallSpan(key, p).depth : (key === 'lowboard' ? 96 : 210) * p.size / 100;
       return { id: key, x: p.x, z: p.y ?? height / 2, width: footprint(project, key).width, depth: height };
     }) : floorBoxes(project);
   const target = boxes.find(box => box.id === id);
@@ -416,7 +499,8 @@ export function parseProject(text) {
       if (value[key] < min || value[key] > max) invalid();
     }
   }
-  const sample = newProject();
+  const sample = baseProject('sun', dimensions);
+  const legacy = project?.format === 'paper-stage/1';
   const taken = new Set();
   for (const [id, spec] of Object.entries(ideas)) {
     if (!project?.items || !Object.hasOwn(project.items, id)) continue;
@@ -427,16 +511,26 @@ export function parseProject(text) {
         || project.items[slots[key].host]?.on !== true) invalid();
       taken.add(key);
       sample.items[id] = { slot: '', rot: 0, size: 100, on: true };
-    } else if (onWall(id)) sample.items[id] = { x: 0, y: 0, size: 100, on: true };
+    } else if (onWall(id)) sample.items[id] = { x: 0, y: 0, rot: 0, size: 100, on: true };
     else {
       sample.items[id] = furnishing(0, 0);
       if (spec.kind === 'shelf') sample.items[id].y = 0;
     }
+    if (Object.hasOwn(item ?? {}, 'preset')) {
+      if (legacy || item.preset !== true || !Object.hasOwn(accents, project.look)
+        || !accents[project.look].some(([key]) => key === id)) invalid();
+      sample.items[id].preset = true;
+    }
   }
+  // Older v1 files omit rotation for wall pieces and the linked rig.
+  const legacyRotation = legacy ? ['station', ...gear, ...Object.keys(sample.items).filter(onWall)] : [];
+  for (const id of legacyRotation) delete sample.items[id].rot;
   checkShape(project, sample);
-  if (project.format !== sample.format || !Object.hasOwn(looks, project.look)) invalid();
+  if ((!legacy && project.format !== sample.format) || !Object.hasOwn(looks, project.look)) invalid();
+  project.format = sample.format;
   inRange(project.room, roomLimits);
   inRange(project.lens, lensLimits);
+  for (const id of legacyRotation) project.items[id].rot = 0;
   for (const [id, item] of Object.entries(project.items)) {
     const bounds = limits(project, id);
     inRange(item, item.slot ? { rot: bounds.rot, size: bounds.size } : bounds);

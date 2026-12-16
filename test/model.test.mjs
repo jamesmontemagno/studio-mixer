@@ -10,6 +10,12 @@ const roundTrip = project => parseProject(JSON.stringify(project, null, 2));
 const [small, large] = [0, 1].map(i =>
   Object.fromEntries(Object.entries(roomLimits).map(([key, range]) => [key, range[i]])));
 
+function withoutAccents() {
+  const project = newProject();
+  for (const id of Object.keys(ideas)) delete project.items[id];
+  return project;
+}
+
 test('each look fits a fresh room and keeps its wall clearances when the room changes', () => {
   for (const look of Object.keys(looks)) {
     const project = newProject(look);
@@ -19,6 +25,29 @@ test('each look fits a fresh room and keeps its wall clearances when the room ch
       assert.deepEqual(roundTrip(project), newProject(look, room));
     }
   }
+});
+
+test('looks have distinct preset pieces and switch them without dropping custom decor', () => {
+  const signatures = Object.keys(looks).map(look =>
+    Object.keys(newProject(look).items).filter(id => ideas[id]));
+  assert.ok(signatures.every(ids => ids.length >= 3));
+  assert.equal(new Set(signatures.map(ids => ids.sort().join())).size, signatures.length);
+
+  const project = newProject();
+  place(project, 'pothos', { rot: 25 });
+  addIdea(project, 'petBed');
+  setLook(project, 'dusk');
+  assert.equal(project.items.clock, undefined);
+  assert.equal(project.items.pothos.rot, 25);
+  assert.ok(project.items.petBed.on && project.items.pegArcade.on);
+  setLook(project, 'earth');
+  removeIdea(project, 'opal');
+  mount(project, 'pothos', 'pedestal');
+  setLook(project, 'sun');
+  assert.equal(project.items.oakStrip, undefined);
+  assert.equal(project.items.pothos.slot, 'pedestal');
+  assert.ok(project.items.plinth.on);
+  assert.deepEqual(roundTrip(project), project);
 });
 
 test('the table moves the whole rig; changing height preserves framing and light angles', () => {
@@ -56,6 +85,34 @@ test('resizing preserves custom placement; a new look replaces decor but not the
   assert.deepEqual(project.items.sidecar, newProject('grove', project.room).items.sidecar);
   for (const id of ['station', ...gear]) assert.deepEqual(project.items[id], before.items[id]);
   assert.deepEqual(project.lens, before.lens);
+  assert.deepEqual(roundTrip(project), project);
+});
+
+test('turning the work table pivots its linked rig without changing subject distance', () => {
+  const project = newProject();
+  const { x, z } = project.items.station;
+  const before = meter(project);
+  place(project, 'station', { rot: 90 });
+  for (const id of gear) {
+    const raw = project.items[id], actual = pose(project, id);
+    assert.equal(actual.x, x + raw.z - z);
+    assert.equal(actual.z, z - raw.x + x);
+  }
+  assert.equal(meter(project).distance, before.distance);
+  assert.ok(Math.abs(meter(project).key.azimuth - before.key.azimuth) < 1e-10);
+  assert.deepEqual(roundTrip(project), project);
+});
+
+test('wall rotation changes clearance and carries attached accents without tipping them', () => {
+  const project = newProject();
+  addIdea(project, 'rail');
+  mount(project, 'pothos', 'railLeft');
+  place(project, 'rail', { x: 200, y: 180, rot: 90 });
+  assert.equal(footprint(project, 'rail').width, ideas.rail.height);
+  const p = pose(project, 'pothos');
+  assert.equal(p.x, 197);
+  assert.equal(p.y, 142);
+  assert.equal(p.rot, 0);
   assert.deepEqual(roundTrip(project), project);
 });
 
@@ -122,11 +179,17 @@ test('hidden furniture does not trigger overlap or doorway warnings', () => {
 });
 
 test('ideas are optional in old files; add, hide, reuse and remove do not reset the rig', () => {
-  const project = newProject();
+  const legacy = withoutAccents();
+  legacy.format = 'paper-stage/1';
+  for (const id of ['station', ...gear, 'printSet']) delete legacy.items[id].rot;
+  legacy.items.creator = { x: 120, y: 170, size: 100, on: true };
+  const project = roundTrip(legacy);
+  assert.equal(project.format, newProject().format);
+  for (const id of ['station', ...gear, 'printSet', 'creator']) assert.equal(project.items[id].rot, 0);
   place(project, 'station', { x: 234 });
   project.raised = true;
   const original = roundTrip(project);
-  assert.ok(Object.keys(ideas).every(id => !Object.hasOwn(project.items, id)));
+  assert.equal(project.items.pegArcade, undefined);
   addIdea(project, 'pegArcade');
   place(project, 'pegArcade', { x: 450, z: 200, size: 85, rot: -40, on: false });
   addIdea(project, 'pegArcade');
@@ -136,7 +199,7 @@ test('ideas are optional in old files; add, hide, reuse and remove do not reset 
 });
 
 test('a blocked first column does not shrink the row of acoustic panels', () => {
-  const project = newProject();
+  const project = withoutAccents();
   const panels = ['panelA', 'panelB', 'panelC'];
   for (const id of panels) addIdea(project, id);
   let edge = project.items.printSet.x + footprint(project, 'printSet').width / 2;
@@ -150,7 +213,7 @@ test('a blocked first column does not shrink the row of acoustic panels', () => 
 });
 
 test('the full catalog survives a look change, standing, resize and a layout download', () => {
-  const project = newProject();
+  const project = withoutAccents();
   const rig = meter(project);
   for (const id of Object.keys(ideas)) addIdea(project, id);
   assert.deepEqual(meter(project), rig);

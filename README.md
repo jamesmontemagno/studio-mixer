@@ -1,8 +1,8 @@
 # Studio mixer
 
 Arrange a fictional recording studio, light the subject and check the shot before
-moving any furniture. Five looks change the artwork, colors and decor without
-moving your desk, camera or lights.
+moving any furniture. Five looks have distinct artwork, furniture arrangements
+and accent pieces without moving your desk, camera or lights.
 
 **Open `docs/index.html` in a current browser with WebGL 2.** If you use
 **Code > Download ZIP**, extract it first. You can copy just the HTML file to
@@ -16,8 +16,10 @@ tab without leaving your layout.
    to zoom. Choose **Looks** to try a different backdrop.
 2. Select the room dimensions at the top (on small screens, **Save > Room
    dimensions**). Enter inside measurements in centimeters. In **Plan** (`2`),
-   drag pieces or enter exact values in **Place**. Moving the work table moves
-   the seat, camera and lights with it.
+   drag pieces or enter exact values in **Place**. Select a piece in the scene
+   or the object picker to rotate it. Wall pieces rotate in the plane of the
+   backdrop. Moving or rotating the work table moves the seat, camera and
+   lights with it.
 3. Switch to **Camera** (`3`) and try **Seated** and **Standing**. In **Rig**,
    adjust the lens, aim, light positions, power and color temperature. Toggle
    **Subject** for a neutral scale guide. The 16:9 preview, lighting estimates
@@ -36,8 +38,23 @@ Drag a selected piece in **Room** or **Plan**. Hang wall pieces at the right
 height in **Room**. Drop a small accent on a dot or choose **Surface** in
 **Place** to make it move with the furniture. Edit a position to detach it.
 **Hide** keeps the placement for later; **Remove** clears it so you can start
-fresh. Switching looks keeps your additions and moves accents off missing
-surfaces.
+fresh. Switching looks replaces untouched preset accents, keeps your additions
+and edited accents, and moves accents off missing surfaces.
+
+## Align a live camera
+
+In **Camera**, open **Live camera** and choose **Start camera**. Allow camera
+access in your browser, then pick a device. Choose **Side by side** for matching
+16:9 views or **Overlay** and adjust the live feed opacity to line up edges.
+The live image is center-cropped to 16:9 rather than stretched. Adjust the
+simulated lens, pan, tilt and roll in **Rig** and the physical camera or set
+until the framing matches.
+
+The browser only requests video, never audio. The live feed is not uploaded,
+recorded or included in layout files or PNGs. **Stop camera** or leave Camera
+view to release it. If your browser blocks camera access from a local file,
+open the page via `localhost` or HTTPS; the simulated preview still works
+without camera access.
 
 ## Compare and save
 

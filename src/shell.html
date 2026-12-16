@@ -86,8 +86,15 @@
           </div>
         </div>
         <div id="surface" data-view="room">
-          <canvas id="scene" tabindex="0" aria-label="Interactive room. Drag to orbit. Use the Place controls to adjust objects without dragging."></canvas>
-          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div id="design-frame">
+            <canvas id="scene" tabindex="0" aria-label="Interactive room. Drag to orbit. Use the Place controls to adjust objects without dragging."></canvas>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <span class="frame-label">Design</span>
+          </div>
+          <div id="live-frame" hidden>
+            <video id="live-video" muted playsinline aria-label="Live camera preview"></video>
+            <span class="frame-label">Live camera</span>
+          </div>
         </div>
         <div class="view-foot">
           <div class="hint" id="hint"></div>
@@ -100,6 +107,7 @@
             <button data-key="e" aria-label="Raise view">E</button>
           </div>
           <div id="lens-tools" class="float" hidden>
+            <button data-menu="live-menu" aria-expanded="false" aria-controls="live-menu" aria-label="Live camera"><i data-icon="camera"></i>Live camera</button>
             <button data-do="subject" aria-pressed="true"><i data-icon="face"></i>Subject</button>
             <button data-do="picture" aria-label="Save current view as PNG" title="Save current view"><i data-icon="picture"></i></button>
           </div>
@@ -108,6 +116,22 @@
             <button data-do="home" title="Reset view" aria-label="Reset view"><i data-icon="fit"></i></button>
             <button data-do="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
           </div>
+        </div>
+        <div id="live-menu" class="popover" hidden>
+          <h3>Live camera comparison</h3>
+          <label for="live-device">Camera device</label>
+          <select id="live-device" disabled><option value="">Default camera</option></select>
+          <div class="segmented" role="group" aria-label="Camera comparison mode">
+            <button data-live-mode="split" aria-pressed="true">Side by side</button>
+            <button data-live-mode="overlay" aria-pressed="false">Overlay</button>
+          </div>
+          <label id="live-opacity-control" for="live-opacity" hidden>Live feed opacity
+            <input id="live-opacity" type="range" min="0" max="100" value="50">
+          </label>
+          <p>Both previews use a centered 16:9 frame. Match framing with Rig and adjust the physical camera or set.</p>
+          <p id="live-status" role="status">Camera off. Start it to list available devices.</p>
+          <button data-do="live-start"><i data-icon="camera"></i>Start camera</button>
+          <button data-do="live-stop" hidden><i data-icon="close"></i>Stop camera</button>
         </div>
         <div id="problem" role="alert" hidden></div>
         <div id="notice" role="status" hidden></div>
@@ -177,7 +201,7 @@
       <dt>Ideas</dt><dd>Add a piece or select it again to edit. Drag small pieces to the dots in Room or Plan, or choose a surface in Place. Find zooms in; Reset view zooms out.</dd>
       <dt>1 &nbsp; Room</dt><dd>Drag to orbit, pinch or scroll to zoom. Shift-drag to pan. Select a piece, then drag it to move it.</dd>
       <dt>2 &nbsp; Plan</dt><dd>Drag pieces from above, or edit their dimensions in Place. Drag the floor to pan.</dd>
-      <dt>3 &nbsp; Camera</dt><dd>See a simulated 16:9 shot. Set the lens and lights in Rig. The subject is a sizing guide, not a webcam.</dd>
+      <dt>3 &nbsp; Camera</dt><dd>See a simulated 16:9 shot. Use Live camera to compare a connected camera side by side or as an overlay. Set the virtual lens and lights in Rig.</dd>
       <dt>4 &nbsp; Walk</dt><dd>Drag to look around. Move with W A S D, lower or raise the view with Q and E.</dd>
       <dt>G / F</dt><dd>Toggle guides or focus view. Escape exits focus view.</dd>
       <dt>Ctrl / ⌘ Z</dt><dd>Undo. Add Shift to redo. Press Ctrl / ⌘ S to download the layout.</dd>
