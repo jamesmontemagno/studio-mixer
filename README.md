@@ -90,3 +90,8 @@ build does not publish anything. After reviewing the full tree and explicitly
 approving publication, a maintainer can choose **Settings > Pages > Deploy from
 a branch > main > /docs**. A Pages site can be public even for a private
 repository. Never put personal files in `docs/`.
+
+## License
+
+Studio Mixer is free and open source under the [MIT License](LICENSE).
+The standalone HTML includes the license notices for Studio Mixer and Three.js.

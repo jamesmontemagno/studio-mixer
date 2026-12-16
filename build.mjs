@@ -3,9 +3,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const file = path => new URL(path, import.meta.url);
 const read = path => readFile(file(path), 'utf8');
-const [shell, styles, license, bundle] = await Promise.all([
+const [shell, styles, license, threeLicense, bundle] = await Promise.all([
   read('src/shell.html'),
   read('src/style.css'),
+  read('LICENSE'),
   read('node_modules/three/LICENSE'),
   build({
     absWorkingDir: import.meta.dirname,
@@ -22,7 +23,7 @@ const [shell, styles, license, bundle] = await Promise.all([
 
 const script = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const page = shell.replace('/* styles */', () => styles)
-  .replace('/* application */', () => `/* Three.js\n${license} */\n${script}`);
+  .replace('/* application */', () => `/* Studio Mixer\n${license} */\n/* Three.js\n${threeLicense} */\n${script}`);
 if (!page.includes(styles) || !page.includes(script)) throw new Error('Missing inline resources.');
 await mkdir(file('docs'), { recursive: true });
 await writeFile(file('docs/index.html'), page);
