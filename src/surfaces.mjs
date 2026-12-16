@@ -214,6 +214,29 @@ export function timber() {
   return grain(ctx, 11);
 }
 
+let coat;
+export function shortFur() {
+  if (coat) return coat;
+  const ctx = sheet(512, 512, '#bcbcbc');
+  const rng = random(193);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 10500; i++) {
+    const x = rng() * 512, y = rng() * 512;
+    const slope = .32 * Math.sin(x * .073 + y * .04) + rng() * .42 - .21;
+    ctx.strokeStyle = rng() < .54 ? '#ffffff83' : '#19191960';
+    ctx.lineWidth = .5 + rng();
+    ctx.beginPath();
+    for (let j = 0; j < 3; j++) {
+      const u = x + rng() * 5, v = y + rng() * 7, length = 3 + rng() * 10;
+      ctx.moveTo(u, v);
+      ctx.lineTo(u + slope * length + rng() * 2 - 1, v - length);
+    }
+    ctx.stroke();
+  }
+  coat = grain(ctx, 30);
+  return coat;
+}
+
 export function carpet(theme) {
   const ctx = sheet(990, 726, theme.rug);
   const rng = random(491);

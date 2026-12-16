@@ -2,8 +2,9 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { gear, looks, meter, objects, onWall, pose, radians, slotPose } from './model.mjs';
 import { ideas, slots } from './ideas.mjs';
+import { placeDog } from './dog.mjs';
 import { buildProp } from './props.mjs';
-import { artwork, carpet, display, planks, sky, softSpot, timber } from './surfaces.mjs';
+import { artwork, carpet, display, planks, shortFur, sky, softSpot, timber } from './surfaces.mjs';
 
 const chalk = '#f6f0df', coal = '#24252a', bronze = '#bc8f43';
 const halfTurn = Math.PI, quarter = halfTurn / 2;
@@ -71,6 +72,7 @@ export class StudioSet {
     this.desk();
     this.rig();
     this.lighting();
+    placeDog(this, paint(shortFur()));
     for (const g of [...Object.values(this.walls), ...Object.values(this.items), this.desktop]) {
       this.batch(g);
     }
