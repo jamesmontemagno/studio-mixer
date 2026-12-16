@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  conflicts, dimensions, footprint, gear, looks, meter, newProject, parseProject,
-  place, pose, resetItem, resizeRoom, roomLimits, setLook
+  addIdea, conflicts, dimensions, footprint, gear, looks, meter, mount, newProject,
+  onWall, parseProject, place, pose, removeIdea, resetItem, resizeRoom, roomLimits, setLook
 } from '../src/model.mjs';
+import { ideas, slots } from '../src/ideas.mjs';
 
 const roundTrip = project => parseProject(JSON.stringify(project, null, 2));
 const [small, large] = [0, 1].map(i =>
@@ -118,6 +119,107 @@ test('hidden furniture does not trigger overlap or doorway warnings', () => {
   assert.match(conflicts(project).join(), /doorway/);
   place(project, 'sidecar', { on: false });
   assert.deepEqual(conflicts(project), []);
+});
+
+test('ideas are optional in old files; add, hide, reuse and remove do not reset the rig', () => {
+  const project = newProject();
+  place(project, 'station', { x: 234 });
+  project.raised = true;
+  const original = roundTrip(project);
+  assert.ok(Object.keys(ideas).every(id => !Object.hasOwn(project.items, id)));
+  addIdea(project, 'pegArcade');
+  place(project, 'pegArcade', { x: 450, z: 200, size: 85, rot: -40, on: false });
+  addIdea(project, 'pegArcade');
+  assert.deepEqual(project.items.pegArcade, { x: 450, z: 200, size: 85, rot: -40, on: true });
+  removeIdea(project, 'pegArcade');
+  assert.deepEqual(roundTrip(project), original);
+});
+
+test('a blocked first column does not shrink the row of acoustic panels', () => {
+  const project = newProject();
+  const panels = ['panelA', 'panelB', 'panelC'];
+  for (const id of panels) addIdea(project, id);
+  let edge = project.items.printSet.x + footprint(project, 'printSet').width / 2;
+  for (const id of panels) {
+    const { x, y, size } = project.items[id];
+    assert.equal(size, 100);
+    assert.equal(y, project.items.panelA.y);
+    assert.ok(x - ideas[id].width / 2 >= edge + 4);
+    edge = x + ideas[id].width / 2;
+  }
+});
+
+test('the full catalog survives a look change, standing, resize and a layout download', () => {
+  const project = newProject();
+  const rig = meter(project);
+  for (const id of Object.keys(ideas)) addIdea(project, id);
+  assert.deepEqual(meter(project), rig);
+  assert.deepEqual(conflicts(project), []);
+  for (const [id, spec] of Object.entries(ideas)) {
+    const p = pose(project, id);
+    if (spec.kind === 'shelf') assert.ok(p.slot && p.y > 0, id);
+    if (onWall(id)) assert.ok(p.z > 0 && p.y > spec.height * p.size / 200, id);
+  }
+  const panel = structuredClone(project.items.panelB);
+  place(project, 'panelA', { x: 46, y: 105, size: 110 });
+  assert.deepEqual(project.items.panelB, panel);
+  for (const look of Object.keys(looks)) {
+    setLook(project, look);
+    project.raised = !project.raised;
+    for (const room of [small, large, dimensions]) {
+      resizeRoom(project, room);
+      assert.deepEqual(roundTrip(project), project);
+      for (const id of Object.keys(ideas)) {
+        const p = pose(project, id);
+        assert.ok(p.on && Number.isFinite(p.x + p.y + p.z), id);
+      }
+    }
+  }
+});
+
+test('shelf accents follow their supports, release for fine positioning and survive host removal', () => {
+  const project = newProject();
+  for (const id of ['rail', 'pothos', 'stack']) addIdea(project, id);
+  place(project, 'stacker', { x: 149, z: 150, rot: 90, size: 80 });
+  const moved = pose(project, 'pothos');
+  assert.equal(moved.y, slots.case4L.y * .8);
+  assert.equal(moved.x, 149 + slots.case4L.z * .8);
+  assert.equal(moved.z, 150 - slots.case4L.x * .8);
+  place(project, 'pothos', { x: 249 });
+  assert.equal(project.items.pothos.slot, undefined);
+  assert.equal(project.items.pothos.rot, 90);
+  assert.equal(project.items.pothos.y, Math.round(moved.y));
+  mount(project, 'pothos', 'railMid');
+  assert.throws(() => mount(project, 'stack', 'railMid'), /available surface/);
+  mount(project, 'stack', 'railRight');
+  place(project, 'rail', { y: 280, size: 125 });
+  assert.ok(pose(project, 'pothos').y + ideas.pothos.height * 1.25 <= dimensions.height);
+  removeIdea(project, 'rail');
+  assert.equal(slots[project.items.pothos.slot].host, 'stacker');
+  setLook(project, 'earth');
+  assert.equal(slots[project.items.pothos.slot].host, 'lowboard');
+  assert.deepEqual(roundTrip(project), project);
+});
+
+test('import validates each optional item, its placement kind and exclusive surface', () => {
+  const base = newProject();
+  for (const id of ['tinyMic', 'stack', 'creator', 'petBed']) addIdea(base, id);
+  for (const change of [
+    p => { p.items.unknownIdea = p.items.petBed; },
+    p => { p.items.creator.z = 2; },
+    p => { p.items.creator.y = 320; },
+    p => { p.items.petBed.size = 550; },
+    p => { p.items.stack.slot = 'constructor'; },
+    p => { p.items.stack.slot = 'railRight'; },
+    p => { p.items.stack.slot = p.items.tinyMic.slot; },
+    p => { p.items.stacker.on = false; },
+    p => { p.items.tinyMic.x = 175; },
+    p => { p.items.tinyMic = { ...p.items.petBed, y: 319 }; }
+  ]) {
+    const project = structuredClone(base);
+    change(project);
+    assert.throws(() => roundTrip(project), /not a supported/);
+  }
 });
 
 test('layout import rejects malformed, extended, foreign and out-of-range data', () => {

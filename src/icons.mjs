@@ -11,6 +11,8 @@ const paths = {
   shrink: 'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6',
   fit: 'M8 4H4v4m12-4h4v4M8 20H4v-4m12 4h4v-4M8 8h8v8H8z',
   tiles: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  spark: 'M10 4c0 5-2 8-8 9 6 1 8 4 8 9 1-5 3-8 9-9-6-1-8-4-9-9ZM19 2v6m-3-3h6',
+  hidden: 'M3 3l18 18M9 5q7-2 13 7l-3 4M6 7l-4 5q6 10 15 6m-8-8a4 4 0 0 0 5 5',
   move: 'M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4',
   sliders: 'M3 6h3m5 0h10M3 12h10m5 0h3M3 18h4m5 0h9M6 4h5v4H6zM13 10h5v4h-5zM7 16h5v4H7z',
   undo: 'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12',

@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { clamp, meter, objects, pose, radians } from './model.mjs';
+import { clamp, meter, objects, onWall, pose, radians, slotPose } from './model.mjs';
+import { freeSlots, ideas, slots } from './ideas.mjs';
 import { StudioSet } from './set.mjs';
 
 const unit = (x, y, z) => new T.Vector3(x, y, z);
@@ -35,6 +36,7 @@ export class Viewport {
     const replace = !this.set || this.set.look !== project.look
       || Object.keys(project.room).some(key => this.set.room[key] !== project.room[key]);
     this.project = project;
+    if (this.located && this.located !== this.selected) this.home();
     if (replace) {
       if (this.set) {
         this.world.remove(this.set.root);
@@ -60,6 +62,7 @@ export class Viewport {
 
   home() {
     const { width, depth } = this.project.room;
+    this.located = null;
     this.zoom = 1;
     this.shift = { x: 0, y: 0 };
     this.angle = 32 * radians;
@@ -88,8 +91,69 @@ export class Viewport {
   }
 
   adjustZoom(factor) {
-    this.zoom = clamp(this.zoom * factor, .65, 3.5);
+    this.zoom = clamp(this.zoom * factor, .65, 10);
     this.request();
+  }
+
+  locate(id) {
+    const p = pose(this.project, id), spec = ideas[id];
+    this.located = id;
+    this.angle = .19;
+    this.elevation = p.slot && (slots[p.slot].host === 'stacker' || slots[p.slot].height < 25) ? .1 : .32;
+    const view = this.viewpoint();
+    const fit = Math.min((view.right - view.left) / (spec.width + spec.depth * .3),
+      (view.top - view.bottom) / (spec.height + spec.depth * .4));
+    this.zoom = clamp(50 * fit / p.size, 1, 10);
+    this.viewpoint().updateMatrixWorld();
+    const center = unit(p.x, p.y + (onWall(id) ? 0 : spec.height * p.size / 200), p.z).project(view);
+    this.shift = { x: -center.x * this.width / 2, y: center.y * this.height / 2 };
+    this.request();
+  }
+
+  // Photograph the real models together in one offscreen pass, with no extra WebGL contexts.
+  portraits(cards) {
+    const scene = new T.Scene();
+    const key = new T.DirectionalLight('#fff6e6', 2.25);
+    key.position.set(-3, 5, 4);
+    scene.add(new T.HemisphereLight('#fffcf7', '#e3d9df', 1.95), key);
+    const cols = 5, { width: w, height: h } = cards[0].querySelector('canvas');
+    const width = w * cols, height = h * Math.ceil(cards.length / cols);
+    const camera = new T.OrthographicCamera(0, width, height, 0, 1, 1600);
+    camera.position.z = 800;
+    const target = new T.WebGLRenderTarget(width, height, { samples: 4, colorSpace: T.SRGBColorSpace });
+    const sheet = document.createElement('canvas');
+    sheet.width = width;
+    sheet.height = height;
+    const ctx = sheet.getContext('2d'), pixels = ctx.createImageData(width, height);
+    const borrowed = [];
+    try {
+      cards.forEach((card, i) => {
+        const id = card.dataset.idea, model = this.set.prop(id);
+        const stand = new T.Group();
+        borrowed.push([model.parent, model]);
+        stand.add(model);
+        stand.rotation.set(onWall(id) ? .12 : .23, onWall(id) ? -.24 : -.41, 0);
+        const box = new T.Box3().setFromObject(stand), size = box.getSize(unit());
+        const scale = Math.min((w - 48) / size.x, (h - 24) / size.y);
+        stand.scale.setScalar(scale);
+        stand.position.set((i % cols + .5) * w, (Math.floor(i / cols) + .5) * h, 0)
+          .sub(box.getCenter(unit()).multiplyScalar(scale));
+        scene.add(stand);
+      });
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(scene, camera);
+      this.renderer.readRenderTargetPixels(target, 0, 0, width, height, new Uint8Array(pixels.data.buffer));
+    } finally {
+      this.renderer.setRenderTarget(null);
+      target.dispose();
+      for (const [parent, model] of borrowed) parent.add(model);
+    }
+    ctx.putImageData(pixels, 0, 0);
+    cards.forEach((card, i) => {
+      const thumb = card.querySelector('canvas').getContext('2d');
+      thumb.setTransform(1, 0, 0, -1, 0, h);
+      thumb.drawImage(sheet, i % cols * w, Math.floor(i / cols) * h, w, h, 0, 0, w, h);
+    });
   }
 
   request() {
@@ -162,6 +226,7 @@ export class Viewport {
     const ctx = overlay.getContext('2d');
     ctx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    this.grip = null;
     const guides = this.guides[mode];
     const screen = (x, y, z) => {
       const p = unit(x, y, z).project(this.camera);
@@ -187,6 +252,7 @@ export class Viewport {
       ctx.textAlign = 'center';
       ctx.fillStyle = 'white';
       ctx.fillText(text, x, y + 4);
+      return { x, y, width: size };
     }
     if (mode === 'camera' || mode === 'walk') {
       if (guides) {
@@ -232,7 +298,7 @@ export class Viewport {
       }
     }
     const id = this.selected;
-    if (!id || !this.set.items[id].visible) return;
+    if (!id || !this.set.items[id]?.visible) return;
     const p = pose(project, id);
     const width = (p.width ?? objects[id].width) * (p.size ?? 100) / 100;
     const depth = (p.depth ?? objects[id].depth) * (p.size ?? 100) / 100;
@@ -240,13 +306,45 @@ export class Viewport {
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) {
       const angle = (p.rot ?? 0) * radians;
       const x = i * (width / 2 + 3), z = j * (depth / 2 + 3);
-      pts.push(id === 'printSet' && !top
-        ? screen(p.x + x, p.y + j * (56 * p.size / 100 + 3), 10)
+      pts.push(onWall(id) && !top
+        ? screen(p.x + x, p.y + j * (objects[id].height * p.size / 200 + 3), (p.z ?? 7) + depth / 2)
         : screen(p.x + x * Math.cos(angle) + z * Math.sin(angle), p.y + 2, (p.z ?? 7) + z * Math.cos(angle) - x * Math.sin(angle)));
     }
     path(pts, '#fffef8', 4.5);
     path(pts, '#fd5523', 2.3, '#ff66280c');
-    if (!top || !guides) tag([pts[0][0], pts[0][1] - 19], objects[id].name);
+    if (this.drop) {
+      for (const point of this.drop.points) {
+        const active = point.key === this.drop.key;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, active ? 8 : 4, 0, 2 * Math.PI);
+        ctx.fillStyle = active ? '#ff642c' : '#186860';
+        ctx.fill();
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+    if (ideas[id]) {
+      const [x, y] = screen(p.x, p.y + objects[id].height * p.size / (onWall(id) ? 200 : 100), p.z);
+      this.grip = tag([x, (top ? Math.min(...pts.map(pt => pt[1])) : y) - 19],
+        this.drop?.key ? slots[this.drop.key].label : objects[id].name);
+    } else if (!top || !guides) tag([pts[0][0], pts[0][1] - 19], objects[id].name);
+  }
+
+  dropTargets(id, x, y, z) {
+    const aim = unit(x, y, z).project(this.camera);
+    const points = [];
+    for (const key of freeSlots(this.project, id)) {
+      if (!this.set.items[slots[key].host].visible) continue;
+      const p = slotPose(this.project, key);
+      const q = unit(p.x, p.y, p.z).project(this.camera);
+      const distance = Math.hypot((aim.x - q.x) * this.width / 2, (aim.y - q.y) * this.height / 2);
+      points.push({ key, x: (1 + q.x) * this.width / 2, y: (1 - q.y) * this.height / 2,
+        distance: Math.round(distance * 100) / 100, rise: Math.abs(p.y - y) });
+    }
+    // In Plan every row of the bookcase projects to the same point.
+    points.sort((a, b) => a.distance - b.distance || a.rise - b.rise);
+    return { points, key: points[0]?.distance < 16 ? points[0].key : null };
   }
 
   rayAt(event) {
@@ -257,16 +355,24 @@ export class Viewport {
   }
 
   pick(event) {
+    if (this.grip && ideas[this.selected]) {
+      const rect = this.canvas.getBoundingClientRect();
+      if (Math.abs(event.clientX - rect.left - this.grip.x) <= this.grip.width / 2
+        && Math.abs(event.clientY - rect.top - this.grip.y) <= 14) return this.selected;
+    }
     const hits = this.rayAt(event).intersectObject(this.set.root);
+    let first = null;
     for (const hit of hits) {
       let id, skip = hit.object.userData.pass;
       for (let part = hit.object; part; part = part.parent) {
         if (!part.visible) { skip = true; break; }
         if (part.userData.id) id = part.userData.id;
       }
-      if (!skip && id) return id;
+      if (skip || !id) continue;
+      if (id === this.selected && ideas[id]) return id;
+      first ??= id;
     }
-    return null;
+    return first;
   }
 
   listen() {
@@ -283,6 +389,7 @@ export class Viewport {
       el.setPointerCapture(e.pointerId);
       touches.set(e.pointerId, e);
       if (touches.size > 1) {
+        this.drop = null;
         if (action?.moving) this.handlers.end();
         action = null;
         pinch = separation();
@@ -291,9 +398,10 @@ export class Viewport {
       const pan = e.shiftKey || e.button === 2;
       const id = pan || this.mode === 'walk' ? null : this.pick(e);
       const movable = id && (this.mode === 'plan' || this.selected === id);
-      const plane = id === 'printSet' && this.mode === 'room' ? rear : floor;
+      const plane = id && onWall(id) && this.mode === 'room' ? rear : floor;
       const start = movable && this.rayAt(e).ray.intersectPlane(plane, unit());
-      action = { x: e.clientX, y: e.clientY, pan, id, plane, start, part: id && { ...this.project.items[id] } };
+      action = { x: e.clientX, y: e.clientY, pan, id, plane, start,
+        part: id && pose(this.project, id), source: this.project.items[id] };
     });
     el.addEventListener('pointermove', e => {
       if (!touches.has(e.pointerId)) return;
@@ -319,7 +427,10 @@ export class Viewport {
         const delta = current.sub(action.start);
         const patch = { x: action.part.x + delta.x };
         if (action.plane === rear) patch.y = action.part.y + delta.y;
-        else if ('z' in action.part) patch.z = action.part.z + delta.z;
+        else if (!onWall(action.id)) patch.z = action.part.z + delta.z;
+        if (ideas[action.id]?.kind === 'shelf') {
+          this.drop = this.dropTargets(action.id, patch.x, action.part.y, patch.z);
+        }
         this.handlers.drag(action.id, patch);
         return;
       }
@@ -339,8 +450,11 @@ export class Viewport {
     });
     const finish = e => {
       touches.delete(e.pointerId);
-      if (action?.moving) this.handlers.end();
-      else if (action?.id && !action.drag && e.type === 'pointerup') this.handlers.select(action.id);
+      if (action?.moving) {
+        const key = this.drop?.key;
+        this.drop = null;
+        this.handlers.end(action.id, e.type === 'pointerup' ? key : null, action.source);
+      } else if (action?.id && !action.drag && e.type === 'pointerup') this.handlers.select(action.id);
       action = null;
     };
     el.addEventListener('pointerup', finish);

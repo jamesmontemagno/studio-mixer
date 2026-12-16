@@ -26,6 +26,21 @@ tab without leaving your layout.
    or the on-screen controls. `G` toggles guides, `F` toggles focus, `?` shows
    shortcuts.
 
+## Add a piece
+
+Open **Ideas** to browse 31 optional pieces by **Shelf**, **Wall** or **Floor**.
+Pick a card to add it and open **Place**. Pick it again to edit the same piece,
+or select the **placed** count to see your collection. **Find** zooms in on it.
+
+Drag a selected piece in **Room** or **Plan**. Hang wall pieces at the right
+height in **Room**. Drop a small accent on a dot or choose **Surface** in
+**Place** to make it move with the furniture. Edit a position to detach it.
+**Hide** keeps the placement for later; **Remove** clears it so you can start
+fresh. Switching looks keeps your additions and moves accents off missing
+surfaces.
+
+## Compare and save
+
 **Compare** pins one layout while you edit another. Switch between A and B and
 download each one before reloading if you want both. Only the active layout
 autosaves, and browser storage for local files can vary.
@@ -58,6 +73,7 @@ or Copilot and edit `src/`, not the bundled HTML.
 | --- | --- |
 | Room limits, furniture footprints, desk travel, rig, looks | `src/model.mjs` (`dimensions`, `objects`, `newProject`, `decorate`) |
 | Walls, openings, furniture geometry and scale guide | `src/set.mjs` |
+| Ideas catalog, surface locations and 3D props | `src/ideas.mjs`, `src/props.mjs` |
 | Artwork, materials and screen graphics | `src/surfaces.mjs` |
 | View controls, dragging, framing and PNG output | `src/viewport.mjs` |
 | Menus, fields, saving and styling | `src/app.mjs`, `src/inspector.mjs`, `src/shell.html`, `src/style.css` |

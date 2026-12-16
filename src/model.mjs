@@ -1,3 +1,5 @@
+import { freeSlots, ideas, slots } from './ideas.mjs';
+
 // Centimeters, measured from the left end of the backdrop. +Z points into the room.
 export const dimensions = { width: 540, depth: 450, height: 320 };
 export const roomLimits = { width: [480, 760], depth: [390, 650], height: [270, 410] };
@@ -52,10 +54,12 @@ export const objects = {
   beacon:   { name: 'Globe light', width: 35, depth: 35 },
   lounge:   { name: 'Lounge chair', width: 86, depth: 87 },
   sidecar:  { name: 'Side table', width: 46, depth: 46 },
-  textile:  { name: 'Woven carpet', width: 330, depth: 242 }
+  textile:  { name: 'Woven carpet', width: 330, depth: 242 },
+  ...ideas
 };
 export const gear = ['seat', 'optic', 'softA', 'softB'];
 const lights = ['softA', 'softB'];
+export const onWall = id => id === 'printSet' || objects[id].kind === 'wall';
 
 function maxCarpet(room) {
   const { width, depth } = objects.textile;
@@ -114,15 +118,19 @@ export function newProject(look = 'sun', room = dimensions) {
 export function setLook(project, look) {
   project.look = look;
   Object.assign(project.items, decorate(look, project.room));
+  rehomeAccents(project);
+}
+
+function span(w, d, rot = 0, size = 100) {
+  const turn = Math.abs(rot) % 180;
+  const scale = size / 100;
+  const cos = turn === 90 ? 0 : Math.abs(Math.cos(turn * radians)), sin = Math.sin(turn * radians);
+  return { width: (w * cos + d * sin) * scale, depth: (d * cos + w * sin) * scale };
 }
 
 export function footprint(project, id) {
-  const item = project.items[id], spec = objects[id];
-  const turn = Math.abs(item.rot ?? 0) % 180;
-  const scale = (item.size ?? 100) / 100;
-  const cos = turn === 90 ? 0 : Math.abs(Math.cos(turn * radians)), sin = Math.sin(turn * radians);
-  const w = item.width ?? spec.width, d = item.depth ?? spec.depth;
-  return { width: (w * cos + d * sin) * scale, depth: (d * cos + w * sin) * scale };
+  const item = pose(project, id), spec = objects[id];
+  return span(item.width ?? spec.width, item.depth ?? spec.depth, item.rot, item.size);
 }
 
 export function limits(project, id) {
@@ -143,11 +151,20 @@ export function limits(project, id) {
     z: [z - station.depth / 2 + 5, z + station.depth / 2 - 5],
     y: [112, Math.min(206, height - station.travel - 19)], power: [0, 100], kelvin: [2700, 7000]
   };
-  const box = footprint(project, id);
+  const spec = objects[id], box = footprint(project, id);
   const ranges = { x: [box.width / 2 + 2, width - box.width / 2 - 2], size: [65, 125] };
-  if (id === 'printSet') {
-    const r = objects.printSet.height * item.size / 200;
-    return { ...ranges, y: [r + 10, height - r - 8] };
+  if (onWall(id)) {
+    const top = id === 'rail' ? slots.railMid.y + slots.railMid.height : spec.height / 2;
+    return { ...ranges, y: [spec.height * item.size / 200 + 10, height - top * item.size / 100 - 8] };
+  }
+  if (spec.kind === 'shelf') {
+    ranges.y = [0, height - spec.height * pose(project, id).size / 100];
+    ranges.size = [30, 160];
+    if (item.slot) {
+      const slot = slots[item.slot], local = span(spec.width, spec.depth, item.rot);
+      const fit = Math.min(slot.width / local.width, slot.depth / local.depth, slot.height / spec.height);
+      ranges.size = [50, Math.min(125, Math.floor(100 * fit))];
+    }
   }
   if (id === 'textile') ranges.size[1] = maxCarpet(project.room);
   return { ...ranges, z: [box.depth / 2 + 2, depth - box.depth / 2 - 2], rot: [-180, 180] };
@@ -159,6 +176,11 @@ function constrain(project, id) {
     item[field] = clamp(Math.round(item[field]), Math.ceil(lo), Math.floor(hi));
   };
   // Position limits depend on the final shape, not the raw edit.
+  if (item.slot) {
+    fit('rot', [-180, 180]);
+    fit('size', limits(project, id).size);
+    return;
+  }
   const axes = ['x', 'y', 'z'];
   for (const [field, range] of Object.entries(limits(project, id))) {
     if (!axes.includes(field)) fit(field, range);
@@ -168,9 +190,18 @@ function constrain(project, id) {
 }
 
 export function place(project, id, patch) {
-  const item = project.items[id], { x, z } = item;
+  let item = project.items[id];
+  if (item.slot && ('x' in patch || 'y' in patch || 'z' in patch)) {
+    // Fine positioning releases the piece at its current world transform.
+    item = pose(project, id);
+    delete item.slot;
+    item.rot = (item.rot + 540) % 360 - 180;
+    project.items[id] = item;
+  }
+  const { x, z } = item;
   Object.assign(item, patch);
   constrain(project, id);
+  if (patch.on === false) rehomeAccents(project);
   if (id !== 'station') return;
   for (const linked of gear) {
     const part = project.items[linked];
@@ -180,7 +211,65 @@ export function place(project, id, patch) {
   }
 }
 
+export function mount(project, id, key, source = project.items[id]) {
+  if (key === 'free' || key === 'floor') {
+    place(project, id, { y: key === 'floor' ? 0 : pose(project, id).y });
+    if (key === 'floor' && project.items[id].on) findSpace(project, id);
+    return;
+  }
+  if (ideas[id].kind !== 'shelf' || !freeSlots(project, id).includes(key)) {
+    throw Error('Choose an available surface for this piece.');
+  }
+  const { rot = 0, size = 100, on = true } = source ?? {};
+  project.items[id] = { slot: key, rot, size, on };
+  constrain(project, id);
+}
+
+export function addIdea(project, id) {
+  const spec = ideas[id], { width, depth } = project.room;
+  if (project.items[id]) {
+    project.items[id].on = true;
+    return;
+  }
+  if (spec.kind === 'shelf') {
+    const open = freeSlots(project);
+    if (open.length) {
+      mount(project, id, open.includes(spec.preferred) ? spec.preferred : open[0]);
+      return;
+    }
+  }
+  const mirror = project.items.stacker.on && project.items.stacker.x > width / 2;
+  const item = onWall(id) ? { x: width * (mirror ? 1 - spec.across : spec.across), y: spec.y, size: 100, on: true }
+    : furnishing(width * (spec.across ?? .5), depth * (spec.along ?? .2), spec.rot);
+  if (spec.kind === 'shelf') item.y = 0;
+  project.items[id] = item;
+  constrain(project, id);
+  findSpace(project, id);
+}
+
+function rehomeAccents(project) {
+  for (const [id, item] of Object.entries(project.items)) {
+    if (!item.slot || project.items[slots[item.slot].host]?.on) continue;
+    const { on, rot, size } = item;
+    delete project.items[id];
+    addIdea(project, id);
+    Object.assign(project.items[id], { on, rot, size });
+    constrain(project, id);
+  }
+}
+
+export function removeIdea(project, id) {
+  if (!Object.hasOwn(ideas, id)) throw Error('Only Ideas can be removed.');
+  delete project.items[id];
+  rehomeAccents(project);
+}
+
 export function resetItem(project, id) {
+  if (ideas[id]) {
+    delete project.items[id];
+    addIdea(project, id);
+    return;
+  }
   const fresh = newProject(project.look, project.room);
   if (gear.includes(id)) place(fresh, 'station', project.items.station);
   place(project, id, fresh.items[id]);
@@ -192,19 +281,34 @@ export function resizeRoom(project, room) {
   const to = newProject(project.look, room).items;
   project.room = { ...room };
   for (const [id, item] of Object.entries(project.items)) {
-    if (gear.includes(id)) continue;
+    if (gear.includes(id) || item.slot) continue;
     // Keep preset pieces anchored to the walls, but scale custom moves with the floor.
     const patch = {};
     for (const axis of ['x', 'z']) {
-      if (axis in item) patch[axis] = item[axis] === from[id][axis] ? to[id][axis] : item[axis] * scale[axis];
+      if (axis in item) patch[axis] = item[axis] === from[id]?.[axis] ? to[id][axis] : item[axis] * scale[axis];
     }
     if (id === 'textile' && item.size === from[id].size) patch.size = to[id].size;
     place(project, id, patch);
   }
 }
 
+export function slotPose(project, key) {
+  const slot = slots[key], host = pose(project, slot.host);
+  const scale = host.size / 100, rot = host.rot ?? 0;
+  const c = Math.cos(rot * radians), s = Math.sin(rot * radians);
+  return {
+    x: host.x + (slot.x * c + slot.z * s) * scale, y: host.y + slot.y * scale,
+    z: host.z + (slot.z * c - slot.x * s) * scale, rot, scale
+  };
+}
+
 export function pose(project, id) {
   const p = project.items[id];
+  if (p.slot) {
+    const { x, y, z, rot, scale } = slotPose(project, p.slot);
+    return { ...p, x, y, z, rot: p.rot + rot, size: p.size * scale };
+  }
+  if (ideas[id]?.kind === 'wall') return { ...p, z: 5 + ideas[id].depth * p.size / 200 };
   const rise = project.raised && (gear.includes(id) || id === 'station') ? project.items.station.travel : 0;
   return { ...p, y: (p.y ?? 0) + rise };
 }
@@ -232,18 +336,58 @@ export function meter(project) {
   };
 }
 
+function floorBoxes(project) {
+  return Object.keys(project.items).filter(id => !['optic', ...lights, 'textile'].includes(id) && !onWall(id)
+    && project.items[id].on !== false && !(id === 'seat' && project.raised)
+    && !project.items[id].slot && !(ideas[id]?.kind === 'shelf' && project.items[id].y > 0))
+    .map(id => ({ id, ...project.items[id], ...footprint(project, id) }));
+}
+
+const overlaps = (a, b, gap = 0) => Math.abs(a.x - b.x) * 2 < a.width + b.width + gap * 2
+  && Math.abs(a.z - b.z) * 2 < a.depth + b.depth + gap * 2;
+const inDoorway = (box, room) => box.x + box.width / 2 > room.width - 100 && box.z + box.depth / 2 > room.depth - 118;
+
+// Only a new piece searches for space. Never nudge a visitor's existing layout.
+function findSpace(project, id) {
+  const wall = onWall(id), axis = wall ? 'y' : 'z', item = project.items[id];
+  const boxes = wall ? Object.entries(project.items)
+    .filter(([key, p]) => p.on && (onWall(key) || (['stacker', 'lowboard'].includes(key) && p.z < 60)))
+    .map(([key, p]) => {
+      const height = (objects[key].height ?? (key === 'lowboard' ? 96 : 210)) * p.size / 100;
+      return { id: key, x: p.x, z: p.y ?? height / 2, width: footprint(project, key).width, depth: height };
+    }) : floorBoxes(project);
+  const target = boxes.find(box => box.id === id);
+  const clear = box => (wall || !inDoorway(box, project.room))
+    && !boxes.some(other => other !== target && overlaps(box, other, 4));
+  if (clear(target)) return;
+  const bounds = limits(project, id);
+  let closest = Infinity;
+  for (let x = Math.ceil(bounds.x[0]); x <= bounds.x[1]; x += 5) {
+    for (let z = Math.ceil(bounds[axis][0]); z <= bounds[axis][1]; z += 5) {
+      const score = (x - target.x) ** 2 + (z - target.z) ** 2;
+      if (score < closest && clear({ ...target, x, z })) {
+        closest = score;
+        item.x = x;
+        item[axis] = z;
+      }
+    }
+  }
+  if (wall && closest === Infinity && item.size > 65) {
+    item.size = Math.max(65, item.size - 15);
+    return findSpace(project, id);
+  }
+}
+
 export function conflicts(project) {
-  const items = Object.keys(objects).filter(id => !['optic', ...lights, 'printSet', 'textile'].includes(id)
-    && project.items[id].on !== false && !(id === 'seat' && project.raised));
   const issues = [];
-  const boxes = items.map(id => ({ id, ...project.items[id], ...footprint(project, id) }));
+  const boxes = floorBoxes(project);
   for (const [i, a] of boxes.entries()) {
     for (const b of boxes.slice(i + 1)) {
-      if (Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.z - b.z) * 2 < a.depth + b.depth) {
+      if (overlaps(a, b)) {
         issues.push(`${objects[a.id].name} and ${objects[b.id].name} may overlap.`);
       }
     }
-    if (a.x + a.width / 2 > project.room.width - 100 && a.z + a.depth / 2 > project.room.depth - 118) {
+    if (inDoorway(a, project.room)) {
       issues.push(`${objects[a.id].name} may block the doorway.`);
     }
   }
@@ -273,10 +417,29 @@ export function parseProject(text) {
     }
   }
   const sample = newProject();
+  const taken = new Set();
+  for (const [id, spec] of Object.entries(ideas)) {
+    if (!project?.items || !Object.hasOwn(project.items, id)) continue;
+    const item = project.items[id];
+    if (spec.kind === 'shelf' && item?.slot !== undefined) {
+      const key = item.slot;
+      if (typeof key !== 'string' || !Object.hasOwn(slots, key) || taken.has(key)
+        || project.items[slots[key].host]?.on !== true) invalid();
+      taken.add(key);
+      sample.items[id] = { slot: '', rot: 0, size: 100, on: true };
+    } else if (onWall(id)) sample.items[id] = { x: 0, y: 0, size: 100, on: true };
+    else {
+      sample.items[id] = furnishing(0, 0);
+      if (spec.kind === 'shelf') sample.items[id].y = 0;
+    }
+  }
   checkShape(project, sample);
   if (project.format !== sample.format || !Object.hasOwn(looks, project.look)) invalid();
   inRange(project.room, roomLimits);
   inRange(project.lens, lensLimits);
-  for (const id of Object.keys(objects)) inRange(project.items[id], limits(project, id));
+  for (const [id, item] of Object.entries(project.items)) {
+    const bounds = limits(project, id);
+    inRange(item, item.slot ? { rot: bounds.rot, size: bounds.size } : bounds);
+  }
   return project;
 }

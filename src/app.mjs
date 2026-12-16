@@ -1,8 +1,8 @@
 import { Viewport } from './viewport.mjs';
 import { icon } from './icons.mjs';
-import { angle, buildInspector, distance, fieldBounds, lookCards, updateInspector } from './inspector.mjs';
+import { angle, buildInspector, distance, fieldBounds, filterIdeas, ideaCards, lookCards, updateInspector } from './inspector.mjs';
 import {
-  clamp, conflicts, lensLimits, meter, newProject, parseProject, place, resetItem,
+  addIdea, clamp, conflicts, lensLimits, meter, mount, newProject, parseProject, place, removeIdea, resetItem,
   resizeRoom, roomLimits, setLook, storageKey
 } from './model.mjs';
 
@@ -13,6 +13,7 @@ const pressed = (btn, active) => btn.setAttribute('aria-pressed', String(active)
 const past = [], future = [];
 let project = newProject(), alternate = null, side = 'A', before = null;
 let tab = 'looks', chosen = 'station', device = 'optic', view, menu, noticeTimer;
+let ideasTop = 0;
 const target = () => tab === 'rig' ? device : chosen;
 
 function notify(message) {
@@ -75,17 +76,23 @@ function redraw() {
   action('swap').hidden = action('unpin').hidden = !alternate;
   el('swap-label').textContent = `Switch to layout ${side === 'A' ? 'B' : 'A'}`;
   updateInspector(project, tab, target(), stats);
-  view.selected = tab === 'looks' ? null : target();
+  view.selected = tab === 'place' || tab === 'rig' ? target() : null;
   view.sync(project);
 }
 
 function showPanel(next, item, scroll = true) {
+  if (tab === 'ideas') ideasTop = el('inspector').scrollTop;
   tab = next;
   if (item && next === 'place') chosen = item;
   if (item && next === 'rig') device = item;
+  if (!project.items[chosen]) {
+    chosen = 'station';
+    if (tab === 'place') tab = 'ideas';
+  }
+  if (tab === 'ideas' && !el('idea-list').childElementCount) view.portraits(ideaCards());
   buildInspector(project, tab, target());
-  if (scroll) el('inspector').scrollTop = 0;
   redraw();
+  if (scroll) el('inspector').scrollTop = tab === 'ideas' ? ideasTop : 0;
 }
 
 function snapshot() {
@@ -96,7 +103,7 @@ function begin() {
   before ??= snapshot();
 }
 
-function end() {
+function end(rebuild = false) {
   if (before !== null && before !== snapshot()) {
     past.push(before);
     if (past.length > 60) past.shift();
@@ -104,13 +111,15 @@ function end() {
     persist();
   }
   before = null;
-  redraw();
+  if (rebuild) showPanel(tab);
+  else redraw();
 }
 
 function edit(change) {
   begin();
+  const previous = project;
   change();
-  end();
+  end(project !== previous || !project.items[chosen]);
 }
 
 function history(from, to) {
@@ -214,14 +223,17 @@ const commands = {
     switchView('room');
   },
   restore: () => edit(() => setLook(project, project.look)),
+  ideas: () => showPanel('ideas'),
+  locate: () => {
+    switchView('room');
+    view.locate(chosen);
+  },
+  remove: () => edit(() => removeIdea(project, chosen)),
   'reset-item': () => edit(() => {
     resetItem(project, target());
     if (target() === 'optic') project.lens = newProject().lens;
   }),
-  visibility: () => edit(() => {
-    const item = project.items[target()];
-    item.on = !item.on;
-  }),
+  visibility: () => edit(() => place(project, target(), { on: !project.items[target()].on })),
   guides: () => {
     view.guides[view.mode] = !view.guides[view.mode];
     pressed(action('guides'), view.guides[view.mode]);
@@ -283,6 +295,15 @@ function bind() {
     if (data.do) commands[data.do]();
     if (data.view) switchView(data.view);
     if (data.tab) showPanel(data.tab);
+    if (data.filter) {
+      filterIdeas(project, data.filter === 'placed' && button.getAttribute('aria-pressed') === 'true' ? 'all' : data.filter);
+      el('inspector').scrollTop = 0;
+    }
+    if (data.idea) {
+      if (!project.items[data.idea]?.on) edit(() => addIdea(project, data.idea));
+      showPanel('place', data.idea);
+      if (!e.detail) el('piece').focus({ preventScroll: true });
+    }
     if (data.position) edit(() => { project.raised = data.position === 'stand'; });
     if (data.look && data.look !== project.look) edit(() => setLook(project, data.look));
     if (data.rig) showPanel('rig', data.rig);
@@ -302,6 +323,7 @@ function bind() {
   });
   el('inspector').addEventListener('change', e => {
     if (e.target.id === 'piece') showPanel('place', e.target.value);
+    if (e.target.id === 'spot') edit(() => mount(project, chosen, e.target.value));
     if (!e.target.dataset.field) return;
     if (e.target.type === 'number') changeField(e.target);
     end();
@@ -361,7 +383,11 @@ function start() {
   el('scene').addEventListener('webglcontextlost', () => problem('Graphics interrupted. Reload the page to restore your studio.'));
   view = new Viewport(el('surface'), project, {
     select: id => showPanel('place', id),
-    begin, end,
+    begin,
+    end(id, slot, source) {
+      if (slot) mount(project, id, slot, source);
+      end();
+    },
     drag(id, patch) { place(project, id, patch); redraw(); }
   });
   bind();

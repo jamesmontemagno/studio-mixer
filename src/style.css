@@ -124,11 +124,13 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); min-hei
 .meters span { font-size: 12px; font-weight: 500; color: var(--muted); }
 .meters strong { display: block; font-size: 16px; color: var(--ink); letter-spacing: -.4px; font-weight: 650; }
 aside { display: grid; grid-template-rows: 66px minmax(0, 1fr) 56px; border-left: 1px solid var(--edge); min-height: 0; }
-.tabs { padding: 0 17px; border-bottom: 1px solid var(--edge); }
+.tabs { padding: 0 9px; border-bottom: 1px solid var(--edge); }
 .tabs button {
   flex: 1; height: 100%; border-radius: 0; font-weight: 600; color: var(--muted);
-  position: relative; font-size: 14px; padding: 0 5px;
+  position: relative; font-size: 13px; padding: 0 3px; gap: 5px;
 }
+.tabs .icon { width: 16px; height: 16px; }
+.tabs [data-tab="ideas"] .icon { color: var(--accent); }
 .tabs button[aria-pressed="true"] { color: var(--ink); }
 .tabs button[aria-pressed="true"]:after {
   content: ""; position: absolute; left: 7px; right: 7px; height: 3px;
@@ -163,6 +165,48 @@ p { font-size: 13px; color: var(--muted); line-height: 1.55; }
 .look[aria-pressed="false"] .tick { visibility: hidden; }
 .restore { color: var(--muted); margin: 12px auto 0; display: flex; font-size: 12.5px; }
 .restore .icon { width: 15px; }
+.idea-heading button, .row .more-ideas {
+  background: var(--tint); color: #ab3918; gap: 4px; border-radius: 8px; padding: 0 9px;
+}
+.idea-heading button:disabled { background: var(--paper); color: var(--muted); opacity: 1; }
+.idea-heading button[aria-pressed="true"] { background: var(--ink); color: white; }
+.idea-heading .icon, .more-ideas .icon, .pick-piece .icon, .obj-meta .icon { width: 15px; height: 15px; }
+#ideas .intro { margin: 4px 0 13px; }
+.filters {
+  position: sticky; top: 0; z-index: 1; margin-bottom: 14px;
+  box-shadow: 0 -7px 0 7px white, 0 3px 0 3px white;
+}
+.filters button { flex: 1; padding: 0 3px; }
+#inspector:has(#ideas:not([hidden])) { scroll-padding-top: 53px; }
+#idea-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(119px, 1fr)); gap: 10px; }
+.idea {
+  --wash: #f6eada;
+  position: relative; min-width: 0; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  border: 1px solid var(--edge); border-radius: 13px; padding: 5px 5px 9px; gap: 7px; white-space: normal;
+}
+.idea.shelf { --wash: #e0eee8; }
+.idea.wall { --wash: #e9e6f4; }
+.idea:hover:not(:disabled) { border-color: #b5b7ae; background: #fcfcfa; }
+.idea[data-state="edit"] { border-color: #66a58f; }
+.portrait {
+  border-radius: 9px; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 26%, #ffffff7a, transparent 73%), var(--wash);
+}
+.portrait canvas {
+  width: 100%; max-height: 110px; object-fit: contain; display: block;
+  filter: drop-shadow(0 4px 3px #34282129); transition: transform .18s ease-out;
+}
+.idea:hover canvas, .idea:focus-visible canvas { transform: translateY(-2px) scale(1.04); }
+.idea strong { margin: auto 2px; font-weight: 620; font-size: 13px; line-height: 1.25; text-wrap: balance; }
+.badge {
+  position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; background: #fffffff5;
+  border-radius: 50%; display: grid; place-items: center; box-shadow: 0 1px 4px #2525221c;
+}
+.badge .icon { width: 14px; height: 14px; stroke-width: 2.4; }
+.idea[data-state="edit"] .badge { background: #24634f; color: white; }
+.idea[data-state="show"] .badge { background: var(--ink); color: white; }
+.idea[data-state="show"] canvas { opacity: .6; }
+.idea[data-state="add"]:hover .badge { background: var(--accent); color: white; }
 .aside-foot { justify-content: space-between; padding: 0 14px 0 22px; border-top: 1px solid var(--edge); }
 #status { gap: 8px; color: var(--muted); font-size: 12px; }
 #status:before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5c936f; }
@@ -174,6 +218,12 @@ p { font-size: 13px; color: var(--muted); line-height: 1.55; }
   background: white; border: 1px solid #cdd0c8; border-radius: 9px; font-weight: 600;
 }
 .row button { font-size: 12px; padding: 0 8px; min-height: 30px; }
+.pick-piece { gap: 7px; }
+.pick-piece button { min-height: 42px; flex: none; gap: 4px; border: 1px solid var(--edge); }
+.surface-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+.surface-note { font-size: 12px; margin-top: 6px; }
+.obj-meta button { gap: 5px; }
+.obj-meta [data-do="remove"] { color: #ab3918; }
 .obj-meta { margin: 10px 0 17px; gap: 4px; }
 .obj-meta p { font-size: 12px; }
 .toggle { color: #306440; background: #e6f3e9; }
@@ -324,6 +374,9 @@ body.focus aside, body.focus .meters { display: none; }
   #look-list { display: flex; overflow: auto; scroll-snap-type: x proximity; scrollbar-width: thin; padding: 3px; }
   .look { flex: 0 0 132px; scroll-snap-align: start; }
   .look canvas { height: 69px; }
+  #idea-list { grid-template-columns: repeat(auto-fill, minmax(99px, 1fr)); gap: 8px; }
+  .idea strong { font-size: 12.5px; }
+  .badge { width: 19px; height: 19px; top: 8px; right: 8px; }
   #inspector { padding: 14px 14px 22px; }
   .restore { margin-top: 6px; }
   .parameters { display: block; }
@@ -334,14 +387,28 @@ body.focus aside, body.focus .meters { display: none; }
   .views button { padding: 0 6px; }
   .hint { max-width: 52%; }
   .save .icon { display: none; }
+  .tabs { padding: 0 4px; }
+  .tabs button { gap: 4px; }
+  .tabs .icon { width: 15px; }
 }
 @media (max-width: 340px) {
   .identity { gap: 5px; }
   .mark { width: 24px; height: 24px; }
   .position button { padding: 0 6px; }
 }
-@media (max-width: 899px) and (max-height: 650px) {
-  body { min-height: 625px; }
+@media (max-width: 899px) and (max-height: 780px) {
+  #ideas .intro { display: none; }
+  .filters { margin: 8px 0 10px; top: -4px; box-shadow: 0 -4px 0 4px white; }
+  .portrait canvas { max-height: 78px; }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  body { min-height: 530px; }
+  main { grid-template-rows: 50% minmax(0, 1fr); }
+  #inspector { padding-top: 8px; }
+  .filters { margin: 6px 0 8px; }
+  .filters button { min-height: 29px; }
+  .portrait canvas { max-height: clamp(50px, 48dvh - 213px, 78px); }
+  .idea { gap: 4px; padding-bottom: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

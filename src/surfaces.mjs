@@ -143,6 +143,46 @@ export function artwork(look) {
   return ctx.canvas;
 }
 
+export function miniature(sunset) {
+  const ctx = sheet(360, 420, sunset ? '#fa9963' : '#a5dee0');
+  disc(ctx, sunset ? 172 : 273, 130, sunset ? 103 : 50, '#ffe4a3');
+  const shapes = sunset ? [
+    ['#dc4251', 'M0 170 Q84 136 183 197 T360 201 V420 H0Z'],
+    ['#97295b', 'M0 253 Q139 281 227 199 T360 153 V420 H0Z'],
+    ['#36265e', 'M0 249 Q140 214 292 318 L360 341 V420 H0Z']
+  ] : [
+    ['#56889a', 'M0 240 111 50 210 217 264 155 360 273 V420 H0Z'],
+    ['#fff3da', 'M61 136 111 50 161 134 113 109 97 133 87 110Z'],
+    ['#184758', 'M0 154 95 228 148 216 246 274 360 191 V420 H0Z'],
+    ['#57aea8', 'M0 284 H360 V420 H0Z']
+  ];
+  for (const [fill, path] of shapes) {
+    ctx.fillStyle = fill;
+    ctx.fill(new Path2D(path));
+  }
+  ctx.fillStyle = '#ffeac4';
+  for (let i = 0; i < 6; i++) {
+    const w = 80 - i * 9;
+    ctx.fillRect((sunset ? 160 : 267) - w / 2 + i % 2 * 15, 307 + i * 14, w, 4);
+  }
+  return grain(ctx, 13);
+}
+
+export function marquee() {
+  const ctx = sheet(600, 140, '#ffe49b');
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = ['#f45d3d', '#ed9541', '#249387'][i];
+      ctx.fillRect(sign > 0 ? 450 : 0, 30 + i * 29, 150, 21);
+    }
+  }
+  ctx.textAlign = 'center';
+  ctx.font = '1000 134px system-ui';
+  ctx.fillStyle = '#184554';
+  ctx.fillText('PEG', 300, 117, 251);
+  return ctx.canvas;
+}
+
 export function planks() {
   const ctx = sheet(1536, 1280, '#c39f7d');
   const rng = random(749);

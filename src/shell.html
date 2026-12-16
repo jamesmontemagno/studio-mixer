@@ -123,6 +123,7 @@
     <aside aria-label="Studio controls">
       <nav class="tabs" aria-label="Tools">
         <button data-tab="looks" aria-pressed="true"><i data-icon="tiles"></i>Looks</button>
+        <button data-tab="ideas" aria-pressed="false"><i data-icon="spark"></i>Ideas</button>
         <button data-tab="place" aria-pressed="false"><i data-icon="move"></i>Place</button>
         <button data-tab="rig" aria-pressed="false"><i data-icon="sliders"></i>Rig</button>
       </nav>
@@ -132,6 +133,20 @@
           <p class="intro">Change the set without moving your rig.</p>
           <div id="look-list"></div>
           <button class="restore" data-do="restore"><i data-icon="reset"></i>Restore this look</button>
+        </section>
+        <section id="ideas" hidden>
+          <div class="row idea-heading">
+            <h2 id="idea-title">Ideas</h2>
+            <button data-filter="placed" aria-pressed="false" title="Show placed pieces"><i data-icon="check"></i><span id="placed-count"></span></button>
+          </div>
+          <p class="intro">Pick a piece to add it. Pick it again to adjust.</p>
+          <div class="segmented filters" role="group" aria-label="Browse ideas">
+            <button data-filter="all" aria-pressed="true">All</button>
+            <button data-filter="shelf" aria-pressed="false">Shelf</button>
+            <button data-filter="wall" aria-pressed="false">Wall</button>
+            <button data-filter="floor" aria-pressed="false">Floor</button>
+          </div>
+          <div id="idea-list"></div>
         </section>
         <section id="place" hidden></section>
         <section id="rig" hidden></section>
@@ -159,6 +174,7 @@
   <dialog id="help" aria-labelledby="help-title">
     <div class="row"><h2 id="help-title">Controls &amp; shortcuts</h2><button data-do="close" aria-label="Close"><i data-icon="close"></i></button></div>
     <dl>
+      <dt>Ideas</dt><dd>Add a piece or select it again to edit. Drag small pieces to the dots in Room or Plan, or choose a surface in Place. Find zooms in; Reset view zooms out.</dd>
       <dt>1 &nbsp; Room</dt><dd>Drag to orbit, pinch or scroll to zoom. Shift-drag to pan. Select a piece, then drag it to move it.</dd>
       <dt>2 &nbsp; Plan</dt><dd>Drag pieces from above, or edit their dimensions in Place. Drag the floor to pan.</dd>
       <dt>3 &nbsp; Camera</dt><dd>See a simulated 16:9 shot. Set the lens and lights in Rig. The subject is a sizing guide, not a webcam.</dd>

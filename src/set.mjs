@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { gear, looks, meter, objects, pose, radians } from './model.mjs';
+import { gear, looks, meter, objects, onWall, pose, radians, slotPose } from './model.mjs';
+import { ideas, slots } from './ideas.mjs';
+import { buildProp } from './props.mjs';
 import { artwork, carpet, display, planks, sky, softSpot, timber } from './surfaces.mjs';
 
 const chalk = '#f6f0df', coal = '#24252a', bronze = '#bc8f43';
@@ -54,9 +56,12 @@ export class StudioSet {
     this.blur = paint(softSpot());
     this.milk = new T.MeshBasicMaterial({ color: '#fff5d8' });
     this.items = {};
+    this.models = {};
+    this.dressing = [];
     this.poles = {};
     this.lamps = {};
     for (const id of Object.keys(objects)) {
+      if (ideas[id]) continue;
       this.items[id] = group(this.root);
       this.items[id].userData.id = id;
     }
@@ -69,7 +74,32 @@ export class StudioSet {
     for (const g of [...Object.values(this.walls), ...Object.values(this.items), this.desktop]) {
       this.batch(g);
     }
+    for (const { parent, piece } of this.dressing) parent.add(piece);
     this.update(project);
+  }
+
+  prop(id) {
+    if (!this.models[id]) {
+      const part = group(this.root);
+      part.userData.id = id;
+      part.visible = false;
+      const model = group(part);
+      buildProp(this, model, id);
+      this.batch(model);
+      const { kind, width, depth } = ideas[id];
+      if (kind !== 'wall') this.shadow(part, 0, kind === 'floor' ? 1.6 : .1, 0, width * 1.45, depth * 1.55);
+      this.items[id] = part;
+      this.models[id] = model;
+    }
+    return this.models[id];
+  }
+
+  // Batch the original shelf dressing separately so an accent can take its place.
+  furnish(parent, keys, build) {
+    const piece = new T.Group();
+    build(piece);
+    this.batch(piece);
+    this.dressing.push({ parent, piece, keys });
   }
 
   material(color) {
@@ -115,6 +145,11 @@ export class StudioSet {
     if (horizontal) plane.rotation.x = -quarter;
     plane.castShadow = false;
     return plane;
+  }
+
+  picture(g, canvas, x, y, z, w, h, lit = false) {
+    const Material = lit ? T.MeshBasicMaterial : T.MeshStandardMaterial;
+    return this.plane(g, new Material({ map: paint(canvas) }), x, y, z, w, h);
   }
 
   shadow(g, x, y, z, w, d, opacity = .35) {
@@ -285,16 +320,18 @@ export class StudioSet {
     this.box(stacker, t.slat, 0, 105, -17, 82, 204, 3);
     for (const side of [-1, 1]) this.box(stacker, this.wood, side * 40, 105, 0, 4, 210, 39);
     for (let i = 0; i <= 5; i++) this.box(stacker, this.wood, 0, 5 + i * 40.5, 0, 80, 3.5, 39);
-    this.books(stacker, -34, 7, 6, 15, 30);
-    this.box(stacker, '#efd9ad', 14, 60, 4, 36, 25, 24, 1);
-    this.box(stacker, coal, 14, 62, 16.4, 10, 2, 1);
-    this.books(stacker, -32, 88, 6, 8, 32);
-    this.vase(stacker, 21, 88, 3, chalk, 1.12);
-    this.palm(stacker, -19, 128.4, 4, .21, t.swatches[1]);
-    this.books(stacker, 9, 129, 2, 6, 25);
-    this.vase(stacker, -21, 169, 3, t.swatches[2], 1.07);
-    this.vase(stacker, 0, 169, 6, chalk, .72);
-    this.books(stacker, 13, 169, 6, 5, 28);
+    this.furnish(stacker, ['case1L', 'case1R'], g => this.books(g, -34, 7, 6, 15, 30));
+    this.furnish(stacker, ['case2R'], g => {
+      this.box(g, '#efd9ad', 14, 60, 4, 36, 25, 24, 1);
+      this.box(g, coal, 14, 62, 16.4, 10, 2, 1);
+    });
+    this.furnish(stacker, ['case3L'], g => this.books(g, -32, 88, 6, 8, 32));
+    this.furnish(stacker, ['case3R'], g => this.vase(g, 21, 88, 3, chalk, 1.12));
+    this.furnish(stacker, ['case4L'], g => this.palm(g, -19, 128.4, 4, .21, t.swatches[1]));
+    this.furnish(stacker, ['case4R'], g => this.books(g, 9, 129, 2, 6, 25));
+    this.furnish(stacker, ['case5L'], g => this.vase(g, -21, 169, 3, t.swatches[2], 1.07));
+    this.furnish(stacker, ['case5L', 'case5R'], g => this.vase(g, 0, 169, 6, chalk, .72));
+    this.furnish(stacker, ['case5R'], g => this.books(g, 13, 169, 6, 5, 28));
     this.shadow(lowboard, 0, 1.6, 1, 240, 90);
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) this.cylinder(lowboard, coal, side * 79, 9, end * 16, 1.8, 18);
@@ -304,18 +341,22 @@ export class StudioSet {
     }
     this.box(lowboard, coal, 0, 37, -12, 56, 48, 12);
     for (const y of [14, 38, 63]) this.box(lowboard, this.wood, 0, y, 0, 181, 3.4, 43, .8);
-    this.books(lowboard, -22, 16, 5, 11, 22);
-    this.box(lowboard, coal, 0, 46, 5, 44, 12, 26);
-    this.box(lowboard, '#b7ae9f', 0, 46, 18, 44, 11, 1);
-    for (const x of [-16, 14]) this.cylinder(lowboard, coal, x, 46, 19, 3, 2).rotation.x = quarter;
-    this.box(lowboard, this.milk, -2, 46, 19, 12, 2, 1);
-    this.cylinder(lowboard, bronze, -66, 66, 0, 11, 3);
-    this.cylinder(lowboard, bronze, -66, 77, 0, 2, 23);
-    this.mesh(lowboard, new T.SphereGeometry(18, 32, 16, 0, Math.PI * 2, 0, quarter),
-      t.swatches[1], -66, 87, 0);
-    this.oval(lowboard, this.milk, -66, 87, 0, 32, 4);
-    this.vase(lowboard, 67, 65, 0, t.swatches[3], 1.16);
-    this.vase(lowboard, 47, 65, 6, chalk, .72);
+    this.furnish(lowboard, ['lower-left', 'lower-right'], g => this.books(g, -22, 16, 5, 11, 22));
+    this.furnish(lowboard, ['upper-left', 'upper-right'], g => {
+      this.box(g, coal, 0, 46, 5, 44, 12, 26);
+      this.box(g, '#b7ae9f', 0, 46, 18, 44, 11, 1);
+      for (const x of [-16, 14]) this.cylinder(g, coal, x, 46, 19, 3, 2).rotation.x = quarter;
+      this.box(g, this.milk, -2, 46, 19, 12, 2, 1);
+    });
+    this.furnish(lowboard, ['consoleFarLeft', 'consoleLeft'], g => {
+      this.cylinder(g, bronze, -66, 66, 0, 11, 3);
+      this.cylinder(g, bronze, -66, 77, 0, 2, 23);
+      this.mesh(g, new T.SphereGeometry(18, 32, 16, 0, Math.PI * 2, 0, quarter),
+        t.swatches[1], -66, 87, 0);
+      this.oval(g, this.milk, -66, 87, 0, 32, 4);
+    });
+    this.furnish(lowboard, ['consoleFarRight'], g => this.vase(g, 67, 65, 0, t.swatches[3], 1.16));
+    this.furnish(lowboard, ['consoleFarRight', 'consoleRight'], g => this.vase(g, 47, 65, 6, chalk, .72));
     this.palm(fronds, 0, 0, 0, 1, this.look === 'sun' ? '#ca603f' : chalk);
     this.shadow(fronds, 0, 1.6, 0, 75, 64);
     this.shadow(beacon, 0, 1.6, 0, 66, 53);
@@ -347,7 +388,7 @@ export class StudioSet {
     this.shadow(sidecar, 0, 1.6, 0, 76, 68);
     this.cylinder(sidecar, t.slat, 0, 25, 0, 14, 50);
     this.cylinder(sidecar, this.wood, 0, 50, 0, 23, 4);
-    this.palm(sidecar, 0, 52, 0, .18, chalk);
+    this.furnish(sidecar, ['sideTable'], g => this.palm(g, 0, 52, 0, .18, chalk));
     this.shadow(seat, 0, 1.6, 0, 91, 91);
     this.chair = group(seat);
     for (let i = 0; i < 5; i++) {
@@ -459,9 +500,28 @@ export class StudioSet {
   update(project) {
     const table = pose(project, 'station'), eye = pose(project, 'seat');
     const { heading, pitch } = meter(project);
+    const occupied = new Set();
+    for (const [id, p] of Object.entries(project.items)) {
+      if (!ideas[id] || !p.on) continue;
+      this.prop(id);
+      if (p.slot) occupied.add(p.slot);
+      else if (ideas[id].kind === 'shelf') {
+        for (const [key, slot] of Object.entries(slots)) {
+          if (!project.items[slot.host]?.on) continue;
+          const pos = slotPose(project, key);
+          if (Math.abs(pos.y - p.y) < 4 && Math.hypot(p.x - pos.x, p.z - pos.z) < 30 * pos.scale) occupied.add(key);
+        }
+      }
+    }
+    for (const { piece, keys } of this.dressing) piece.visible = !keys.some(key => occupied.has(key));
     for (const [id, part] of Object.entries(this.items)) {
+      if (!project.items[id]) {
+        part.visible = false;
+        continue;
+      }
       const item = pose(project, id);
-      part.position.set(item.x, id === 'printSet' || (gear.includes(id) && id !== 'seat') ? item.y : 0, item.z ?? 7);
+      const raised = ideas[id] || id === 'printSet' || (gear.includes(id) && id !== 'seat');
+      part.position.set(item.x, raised ? item.y : 0, item.z ?? 7);
       part.rotation.y = (item.rot ?? 0) * radians;
       part.scale.setScalar((item.size ?? 100) / 100);
       part.visible = item.on !== false;
@@ -503,7 +563,12 @@ export class StudioSet {
     this.walls.front.visible = !plan && (!room || Math.cos(angle) < 0);
     this.walls.left.visible = !plan && (!room || Math.sin(angle) >= 0);
     this.walls.right.visible = !plan && (!room || Math.sin(angle) < 0);
-    this.items.printSet.visible = project.items.printSet.on && (plan || this.walls.back.visible);
+    for (const [id, part] of Object.entries(this.items)) {
+      const item = project.items[id];
+      if (item && (onWall(id) || (item.slot && onWall(slots[item.slot].host)))) {
+        part.visible = item.on && (plan || this.walls.back.visible);
+      }
+    }
     this.form.visible = mode === 'camera' && subject;
     this.items.optic.visible = mode !== 'camera';
     this.poles.optic.visible = mode !== 'camera';
