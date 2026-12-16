@@ -30,6 +30,10 @@ tab without leaving your layout.
    or the on-screen controls. `G` toggles guides, `F` toggles focus, `?` shows
    shortcuts.
 
+The studio dog rests to the right of the desk in all five looks. In **Walk**,
+hold `Q` to get down to eye level. The dog is part of the scenery, not a
+movable piece, and appears in **Camera** only when in frame.
+
 ## Add a piece
 
 Open **Ideas** to browse 31 optional pieces by **Shelf**, **Wall** or **Floor**.
@@ -92,6 +96,7 @@ or Copilot and edit `src/`, not the bundled HTML.
 | --- | --- |
 | Room limits, furniture footprints, desk travel, rig, looks | `src/model.mjs` (`dimensions`, `objects`, `newProject`, `decorate`) |
 | Walls, openings, furniture geometry and scale guide | `src/set.mjs` |
+| Studio dog, markings and coat texture | `src/dog.mjs`, `shortFur()` in `src/surfaces.mjs` |
 | Ideas catalog, surface locations and 3D props | `src/ideas.mjs`, `src/props.mjs` |
 | Artwork, materials and screen graphics | `src/surfaces.mjs` |
 | View controls, dragging, framing and PNG output | `src/viewport.mjs` |
