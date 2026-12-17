@@ -15,24 +15,31 @@ tab without leaving your layout.
 1. Start in **Room** (`1`). Drag to orbit, Shift-drag to pan, and scroll or pinch
    to zoom. Choose **Looks** to try a different backdrop.
 2. Select the room dimensions at the top (on small screens, **Save > Room
-   dimensions**). Enter inside measurements in centimeters. In **Plan** (`2`),
-   drag pieces or enter exact values in **Place**. Select a piece in the scene
-   or the object picker to rotate it. Wall pieces rotate in the plane of the
-   backdrop. Moving or rotating the work table moves the seat, camera and
-   lights with it.
-3. Switch to **Camera** (`3`) and try **Seated** and **Standing**. In **Rig**,
+   dimensions**). Enter inside measurements in centimeters. In **Room** (`1`) or
+   **Plan** (`2`), drag any piece to move it, or enter exact values in **Place**.
+   Push furniture against a wall and it turns flush with its back to the wall;
+   the work table turns to face the wall so you can sit at a window. Hold **Alt**
+   while dragging to place freely. Drag the round handle next to a selected piece
+   or press `R` / `Shift+R` to rotate it in 15° steps. Wall pieces rotate in the
+   plane of the backdrop. Moving or rotating the work table moves the seat,
+   camera and lights with it.
+3. Drag the window, door, slat feature wall and wall panels along their walls,
+   or toward another wall to move them there. Choose **Wall** in **Place** to
+   switch walls directly. Overlaps and a blocked doorway show a warning but are
+   never prevented.
+4. Switch to **Camera** (`3`) and try **Seated** and **Standing**. In **Rig**,
    adjust the lens, aim, light positions, power and color temperature. Toggle
    **Subject** for a neutral scale guide. The 16:9 preview, lighting estimates
    and clearance warnings are planning aids, not physical measurements.
    Fresh or reset layouts start at a seated camera height of 136 cm to clear
    the monitor. Saved layouts keep their height; adjust it in **Rig > Lens > Height**.
-4. Use **Walk** (`4`) to look around. Drag to turn and move with WASD and Q/E
+5. Use **Walk** (`4`) to look around. Drag to turn and move with WASD and Q/E
    or the on-screen controls. `G` toggles guides, `F` toggles focus, `?` shows
    shortcuts.
 
-The studio dog rests to the right of the desk in all five looks. In **Walk**,
-hold `Q` to get down to eye level. The dog is part of the scenery, not a
-movable piece, and appears in **Camera** only when in frame.
+The studio dog rests to the right of the desk in all five looks. Drag it
+anywhere on the floor, or hide it from **Place**. In **Walk**, hold `Q` to get
+down to eye level. It appears in **Camera** only when in frame.
 
 ## Add a piece
 
@@ -40,7 +47,7 @@ Open **Ideas** to browse 31 optional pieces by **Shelf**, **Wall** or **Floor**.
 Pick a card to add it and open **Place**. Pick it again to edit the same piece,
 or select the **placed** count to see your collection. **Find** zooms in on it.
 
-Drag a selected piece in **Room** or **Plan**. Hang wall pieces at the right
+Drag a piece in **Room** or **Plan**. Hang wall pieces at the right
 height in **Room**. Drop a small accent on a dot or choose **Surface** in
 **Place** to make it move with the furniture. Edit a position to detach it.
 **Hide** keeps the placement for later; **Remove** clears it so you can start
@@ -69,7 +76,8 @@ download each one before reloading if you want both. Only the active layout
 autosaves, and browser storage for local files can vary.
 
 Use **Save > Download layout** to keep a JSON file, then **Save > Open a layout**
-on another machine. **Save current view** exports a clean PNG without the UI
+on another machine. Layouts from earlier versions still open, with the window,
+door, wall features and dog in their default places. **Save current view** exports a clean PNG without the UI
 or guides. Keep personal layouts and images outside the repository.
 
 ## Edit and rebuild
@@ -95,11 +103,12 @@ or Copilot and edit `src/`, not the bundled HTML.
 | Change | Starting point |
 | --- | --- |
 | Room limits, furniture footprints, desk travel, rig, looks | `src/model.mjs` (`dimensions`, `objects`, `newProject`, `decorate`) |
+| Wall snapping, window/door/wall feature placement | `src/model.mjs` (`snapToWall`, `nearestWall`, `limits`) |
 | Walls, openings, furniture geometry and scale guide | `src/set.mjs` |
 | Studio dog, markings and coat texture | `src/dog.mjs`, `shortFur()` in `src/surfaces.mjs` |
 | Ideas catalog, surface locations and 3D props | `src/ideas.mjs`, `src/props.mjs` |
 | Artwork, materials and screen graphics | `src/surfaces.mjs` |
-| View controls, dragging, framing and PNG output | `src/viewport.mjs` |
+| View controls, dragging, rotate handle, framing and PNG output | `src/viewport.mjs` |
 | Menus, fields, saving and styling | `src/app.mjs`, `src/inspector.mjs`, `src/shell.html`, `src/style.css` |
 
 The origin is the left end of the backdrop at floor level. X runs right, Y up

@@ -1,4 +1,4 @@
-import { gear, lensLimits, limits, looks, objects, pose } from './model.mjs';
+import { gear, isFixture, lensLimits, limits, looks, objects, pose, walls } from './model.mjs';
 import { freeSlots, ideas, slots } from './ideas.mjs';
 import { artwork } from './surfaces.mjs';
 import { icon } from './icons.mjs';
@@ -9,7 +9,7 @@ export const distance = cm => `${(cm / 100).toFixed(2)} m`;
 export const angle = value => `${Math.round(Math.abs(value))}°${Math.abs(value) < .5 ? '' : value < 0 ? ' L' : ' R'}`;
 const unit = { rot: '°', pan: '°', tilt: '°', focal: 'mm', power: '%', kelvin: 'K', size: '%' };
 const labels = {
-  x: 'From left wall', z: 'From backdrop', y: 'Height', rot: 'Rotation', size: 'Scale',
+  x: 'From left wall', z: 'From backdrop', y: 'Height', rot: 'Rotation', size: 'Scale', along: 'Along wall',
   width: 'Width', depth: 'Depth', travel: 'Standing lift', power: 'Power', kelvin: 'Temperature',
   focal: 'Focal length', pan: 'Pan trim', tilt: 'Tilt trim'
 };
@@ -72,6 +72,7 @@ function fields(title, names, id) {
     if (gear.includes(id) && field === 'x') label = 'Side position on rig';
     if (gear.includes(id) && field === 'z') label = 'Depth position on rig';
     if (field === 'y' && ideas[id]) label = ideas[id].kind === 'wall' ? 'Center height' : 'Base height';
+    if (field === 'y' && isFixture(id)) label = 'Center height';
     return `<div class="field"><div class="row"><label for="value-${field}">${label}</label>
         <span class="value"><input type="number" id="value-${field}" data-field="${field}" step="1">
           ${unit[field] ?? 'cm'}</span></div>
@@ -102,19 +103,23 @@ export function buildInspector(project, tab, id) {
       floor: 'Drag across the floor in Room or Plan.',
       shelf: 'Drag to a dot or choose a surface below.'
     };
+    const intro = isFixture(id) ? 'Drag along the walls in Room or Plan. Drag toward another wall to move it there.'
+      : hint[kind] ?? 'Drag pieces in Room or Plan. Push one against a wall to turn it flush; hold Alt to place freely. R rotates.';
     const options = Object.keys(objects).filter(key => project.items[key]).map(key =>
       `<option value="${key}" ${id === key ? 'selected' : ''}>${objects[key].name}</option>`).join('');
     el('place').innerHTML = `<div class="row"><h2>Place objects</h2>
         <button class="more-ideas" data-do="ideas">${icon('spark')}${kind ? 'More ideas' : 'Add ideas'}</button></div>
-      <p class="intro">${hint[kind] ?? 'Choose a piece or drag it in Plan.'}</p>
+      <p class="intro">${intro}</p>
       <div class="row pick-piece"><select id="piece" aria-label="Object to place">${options}</select>
         ${kind ? `<button data-do="locate" title="Zoom to this piece in Room">${icon('fit')}Find</button>` : ''}</div>
       ${switches(project, id)}
+      ${isFixture(id) ? `<label class="surface-label" for="wall">Wall</label>
+        <select id="wall">${Object.entries(walls).map(([key, name]) => `<option value="${key}">${name}</option>`).join('')}</select>` : ''}
       ${kind === 'shelf' ? `<label class="surface-label" for="spot">Surface</label>
         <select id="spot"><option value="free">Free position</option><option value="floor">Floor</option>
           ${freeSlots(project, id).map(key => `<option value="${key}">${slots[key].label}</option>`).join('')}</select>
         <p class="surface-note">Attached pieces move with the surface. Edit a position to release.</p>` : ''}
-      ${fields('Position', available(['x', 'z', 'y']), id)}
+      ${fields('Position', available(['along', 'x', 'z', 'y']), id)}
       ${size.length ? fields(id === 'station' ? 'Table setup' : 'Adjust', size, id) : ''}
       ${id === 'station' ? '<p class="info">Moving or rotating the table also moves the chair, camera and lights. Standing lift raises the entire rig.</p>' : ''}
       ${id === 'seat' ? '<p class="info">The chair is tucked away when standing. The eye mark still controls framing.</p>' : ''}
@@ -143,6 +148,7 @@ export function updateInspector(project, tab, id, stats) {
   }
   const item = project.items[id];
   if (el('spot')) el('spot').value = item.slot ?? (item.y === 0 ? 'floor' : 'free');
+  if (el('wall')) el('wall').value = item.wall;
   if (ideas[id]) el('place').querySelector('[data-do="locate"]').disabled = !item.on;
   const visible = document.querySelector('.toggle');
   if (visible) {

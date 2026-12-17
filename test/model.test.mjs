@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addIdea, conflicts, dimensions, footprint, gear, looks, meter, mount, newProject,
-  onWall, parseProject, place, pose, radians, removeIdea, resetItem, resizeRoom, roomLimits, setLook
+  addIdea, conflicts, dimensions, footprint, gear, looks, meter, mount, nearestWall, newProject,
+  onWall, parseProject, place, pose, radians, removeIdea, resetItem, resizeRoom, roomLimits, setLook, snapToWall
 } from '../src/model.mjs';
 import { ideas, slots } from '../src/ideas.mjs';
 
@@ -326,4 +326,71 @@ test('layout import rejects malformed, extended, foreign and out-of-range data',
     change(project);
     assert.throws(() => roundTrip(project), /not a supported/);
   }
+});
+
+test('the work table can be pushed flush against the window wall, facing it, with the rig still in reach', () => {
+  const project = newProject();
+  const window = pose(project, 'window');
+  place(project, 'station', snapToWall(project, 'station', { x: 120, z: window.z }));
+  const table = project.items.station;
+  assert.equal(table.rot, -90);
+  const desk = footprint(project, 'station');
+  assert.ok(table.x - desk.width / 2 <= 8, `desk edge ${table.x - desk.width / 2} cm from the window wall`);
+  assert.ok(pose(project, 'optic').x < table.x && pose(project, 'seat').x > table.x);
+  assert.ok(Math.abs(table.z - window.z) < 5);
+  assert.deepEqual(roundTrip(project), project);
+  place(project, 'station', snapToWall(project, 'station', { x: 270, z: 300, rot: 0 }));
+  assert.equal(project.items.station.rot, 0);
+});
+
+test('furniture snaps its back to the nearest wall only when pushed within reach', () => {
+  const project = newProject();
+  assert.deepEqual(snapToWall(project, 'stacker', { x: 250, z: 200, rot: 0 }), { x: 250, z: 200, rot: 0 });
+  place(project, 'stacker', snapToWall(project, 'stacker', { x: 30, z: 200, rot: 0 }));
+  const { x, rot } = project.items.stacker;
+  assert.equal(rot, 90);
+  assert.equal(x, Math.ceil(footprint(project, 'stacker').width / 2 + 2));
+  place(project, 'stacker', snapToWall(project, 'stacker', { x: 30, z: 10, rot: 90 }));
+  assert.equal(project.items.stacker.rot, 0);
+  assert.equal(project.items.stacker.z, Math.ceil(footprint(project, 'stacker').depth / 2 + 2));
+  for (const id of ['textile', 'dog', 'softA']) {
+    assert.deepEqual(snapToWall(project, id, { x: 0, z: 0 }), { x: 0, z: 0 });
+  }
+});
+
+test('the window, door and wall features slide along and between walls; the doorway follows the door', () => {
+  const project = newProject();
+  place(project, 'sidecar', { x: 150, z: 60 });
+  assert.deepEqual(conflicts(project), []);
+  place(project, 'door', nearestWall(project.room, 150, -40));
+  assert.deepEqual(project.items.door, { wall: 'back', along: 150, on: true });
+  assert.match(conflicts(project).join(), /Side table may block the doorway/);
+  place(project, 'door', { along: 9999 });
+  assert.equal(project.items.door.along, project.room.width - 52);
+  place(project, 'sidecar', { x: 135, z: project.room.depth * .25 });
+  place(project, 'window', { wall: 'back', along: project.room.width - 160 });
+  assert.match(conflicts(project).join(), /Window and Door may overlap/);
+  place(project, 'window', { y: 9999 });
+  assert.equal(project.items.window.y, project.room.height - 112 - 6);
+  resizeRoom(project, small);
+  assert.ok(project.items.window.along + 156 <= small.width);
+  assert.deepEqual(roundTrip(project), project);
+  resetItem(project, 'door');
+  assert.deepEqual(project.items.door, newProject('sun', small).items.door);
+});
+
+test('layouts saved before movable architecture open with the default window, door, panels and dog', () => {
+  const project = newProject('earth');
+  place(project, 'station', { x: 250 });
+  const older = structuredClone(project);
+  older.format = 'paper-stage/2';
+  for (const id of ['dog', 'window', 'door', 'featureWall', 'sidePanels', 'frontPanels']) delete older.items[id];
+  const opened = roundTrip(older);
+  assert.deepEqual(opened, project);
+  const moved = structuredClone(project);
+  moved.items.window.wall = 'ceiling';
+  assert.throws(() => roundTrip(moved), /not a supported/);
+  const partial = structuredClone(project);
+  delete partial.items.dog;
+  assert.throws(() => roundTrip(partial), /not a supported/);
 });
