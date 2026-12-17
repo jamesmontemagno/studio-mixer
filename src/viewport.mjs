@@ -1,5 +1,8 @@
 import * as T from 'three';
-import { clamp, gear, meter, objects, onWall, pose, radians, slotPose, turn } from './model.mjs';
+import {
+  clamp, fixtureHeight, gear, isFixture, meter, nearestWall, objects, onWall, pose, radians, slotPose, snaps, snapToWall,
+  turn, wrap
+} from './model.mjs';
 import { freeSlots, ideas, slots } from './ideas.mjs';
 import { StudioSet } from './set.mjs';
 
@@ -232,6 +235,7 @@ export class Viewport {
     ctx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
     ctx.clearRect(0, 0, w, h);
     this.grip = null;
+    this.rotor = null;
     const guides = this.guides[mode];
     const screen = (x, y, z) => {
       const p = unit(x, y, z).project(this.camera);
@@ -312,7 +316,12 @@ export class Viewport {
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]) {
       const x = i * (width / 2 + 3), z = j * (depth / 2 + 3);
       const rot = gear.includes(id) && id !== 'seat' ? 0 : p.rot;
-      if (wall) {
+      if (isFixture(id)) {
+        // Fixtures outline their face on the wall, or their footprint from above.
+        const height = fixtureHeight(project, id), middle = objects[id].floor ? height / 2 : p.y;
+        const offset = turn(x, depth / 2 + (top ? z : 0), rot);
+        pts.push(screen(p.x + offset.x, top ? 2 : middle + j * (height / 2 + 3), p.z + offset.z));
+      } else if (wall) {
         const offset = turn(x, j * (objects[id].height * p.size / 200 + 3), -rot);
         pts.push(screen(p.x + offset.x, p.y + offset.z, p.z + (top ? z : depth / 2)));
       } else {
@@ -322,6 +331,26 @@ export class Viewport {
     }
     path(pts, '#fffef8', 4.5);
     path(pts, '#fd5523', 2.3, '#ff66280c');
+    if (!gear.includes(id) && !wall && !isFixture(id) && !project.items[id].slot) {
+      const tip = turn(0, depth / 2 + 34, p.rot);
+      const center = screen(p.x, p.y + 2, p.z), handle = screen(p.x + tip.x, p.y + 2, p.z + tip.z);
+      ctx.setLineDash([4, 3]);
+      path([center, handle], '#fd5523', 1.5);
+      ctx.setLineDash([]);
+      const [hx, hy] = handle;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 11, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fffef8';
+      ctx.fill();
+      ctx.strokeStyle = '#fd5523';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hx, hy, 5.5, -.35 * Math.PI, 1.25 * Math.PI);
+      ctx.stroke();
+      path([[hx + 5.6, hy - 6.5], [hx + 4.7, hy - 2.1], [hx + .6, hy - 3.6]], '#fd5523', 2);
+      this.rotor = { x: hx, y: hy };
+    }
     if (this.drop) {
       for (const point of this.drop.points) {
         const active = point.key === this.drop.key;
@@ -406,15 +435,30 @@ export class Viewport {
         return;
       }
       const pan = e.shiftKey || e.button === 2;
-      const id = pan ? null : this.pick(e);
-      const movable = id && (this.mode === 'plan' || this.selected === id);
-      const plane = id && onWall(id) && this.mode === 'room' ? rear : floor;
-      const start = movable && ['room', 'plan'].includes(this.mode) && this.rayAt(e).ray.intersectPlane(plane, unit());
-      action = { x: e.clientX, y: e.clientY, pan, id, plane, start,
-        part: id && pose(this.project, id), source: this.project.items[id] };
+      const box = el.getBoundingClientRect();
+      const spin = !pan && !!this.rotor
+        && Math.hypot(e.clientX - box.left - this.rotor.x, e.clientY - box.top - this.rotor.y) <= 16;
+      const id = pan ? null : spin ? this.selected : this.pick(e);
+      const editing = ['room', 'plan'].includes(this.mode);
+      const part = id && pose(this.project, id);
+      let plane = floor;
+      if (spin) plane = new T.Plane(unit(0, 1, 0), -(part.y + 2));
+      else if (id && isFixture(id)) {
+        const middle = objects[id].floor ? fixtureHeight(this.project, id) / 2 : part.y;
+        plane = new T.Plane(unit(0, 1, 0), -middle);
+      } else if (id && onWall(id) && this.mode === 'room') plane = rear;
+      const start = id && editing && this.rayAt(e).ray.intersectPlane(plane, unit());
+      action = { x: e.clientX, y: e.clientY, pan, id, plane, start, spin, part, source: this.project.items[id] };
     });
     el.addEventListener('pointermove', e => {
-      if (!touches.has(e.pointerId)) return;
+      if (!touches.has(e.pointerId)) {
+        if (this.rotor && e.pointerType === 'mouse') {
+          const box = el.getBoundingClientRect();
+          el.style.cursor = Math.hypot(e.clientX - box.left - this.rotor.x, e.clientY - box.top - this.rotor.y) <= 16
+            ? 'grab' : '';
+        }
+        return;
+      }
       touches.set(e.pointerId, e);
       if (touches.size === 2 && ['room', 'plan'].includes(this.mode)) {
         const next = separation();
@@ -436,13 +480,27 @@ export class Viewport {
           action.moving = true;
         }
         const delta = current.sub(action.start);
-        const patch = { x: action.part.x + delta.x };
+        if (action.spin) {
+          const rot = Math.atan2(current.x + action.start.x - action.part.x, current.z + action.start.z - action.part.z) / radians;
+          this.handlers.drag(action.id, { rot: wrap(e.shiftKey ? rot : Math.round(rot / 15) * 15) });
+          return;
+        }
+        if (isFixture(action.id)) {
+          this.handlers.drag(action.id, nearestWall(this.project.room, action.part.x + delta.x, action.part.z + delta.z));
+          return;
+        }
+        let patch = { x: action.part.x + delta.x };
         if (action.plane === rear) patch.y = action.part.y + delta.y;
         else if (!onWall(action.id)) patch.z = action.part.z + delta.z;
         if (gear.includes(action.id)) {
           const offset = turn(delta.x, delta.z, -this.project.items.station.rot);
           patch.x = action.source.x + offset.x;
           patch.z = action.source.z + offset.z;
+        }
+        // Snapping is recomputed from the starting turn so pulling away from a wall restores it.
+        if (snaps(action.id)) {
+          patch.rot = action.part.rot;
+          if (!e.altKey) patch = snapToWall(this.project, action.id, patch);
         }
         if (ideas[action.id]?.kind === 'shelf') {
           this.drop = this.dropTargets(action.id, patch.x, action.part.y, patch.z);

@@ -281,8 +281,7 @@ function smile(studio, head, fur, skin) {
   }
 }
 
-export function placeDog(studio, map) {
-  const { width, depth } = studio.room;
+export function placeDog(studio, parent, map) {
   const dog = new T.Group();
   dog.name = 'Studio dog';
   map.wrapS = map.wrapT = T.RepeatWrapping;
@@ -293,11 +292,8 @@ export function placeDog(studio, map) {
   buildBody(studio, dog, fur);
   buildHead(studio, dog, fur);
   guardHairs(studio, dog, fur);
-  studio.batch(dog);
-  dog.traverse(part => {
-    if (part.isMesh) part.userData.pass = true;
-  });
-  dog.position.set(width - 80, .16, depth * .57);
-  dog.rotation.y = .38;
-  studio.root.add(dog);
+  // Lift the dog just above the floor planks; its item group carries the room position and turn.
+  dog.position.y = .16;
+  parent.add(dog);
+  return dog;
 }

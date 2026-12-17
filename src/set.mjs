@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { gear, looks, meter, objects, onWall, pose, radians, slotPose } from './model.mjs';
+import { gear, isFixture, looks, meter, objects, onWall, pose, radians, slotPose } from './model.mjs';
 import { ideas, slots } from './ideas.mjs';
 import { placeDog } from './dog.mjs';
 import { buildProp } from './props.mjs';
@@ -72,7 +72,7 @@ export class StudioSet {
     this.desk();
     this.rig();
     this.lighting();
-    placeDog(this, paint(shortFur()));
+    placeDog(this, this.items.dog, paint(shortFur()));
     for (const g of [...Object.values(this.walls), ...Object.values(this.items), this.desktop]) {
       this.batch(g);
     }
@@ -231,12 +231,11 @@ export class StudioSet {
     const right = makeWall(w, d / 2, -quarter, d, t.side);
     const front = makeWall(w / 2, d, halfTurn, w, t.side);
     this.walls = { back, left, right, front };
-    const side = this.look === 'sun' || this.look === 'press' ? -1 : 1;
-    const x = side * (w / 2 - 76);
-    this.box(back, '#503d36', x, h / 2, 1.3, 152, h, 2.6);
-    for (let i = 0; i < 23; i++) this.box(back, t.slat, x - 72 + i * 6.55, h / 2, 3.1, 4.7, h, 2.9);
-    this.box(back, bronze, x - side * 76, h / 2, 3.5, 2, h, 3);
-    const window = group(left, -12, h * .52, 2);
+    const slats = this.items.featureWall;
+    this.box(slats, '#503d36', 0, h / 2, 1.3, 152, h, 2.6);
+    for (let i = 0; i < 23; i++) this.box(slats, t.slat, i * 6.55 - 72, h / 2, 3.1, 4.7, h, 2.9);
+    for (const sign of [-1, 1]) this.box(slats, bronze, sign * 76, h / 2, 3.5, 2, h, 3);
+    const window = group(this.items.window, 0, 0, 2);
     this.box(window, chalk, 0, 0, 0, 240, 186, 5);
     this.plane(window, new T.MeshBasicMaterial({ map: paint(sky()) }), 0, 0, 3, 222, 171);
     for (const pos of [-112, -40, 40, 112]) this.box(window, '#fffcf4', pos, 0, 5, 4, 176, 5);
@@ -250,21 +249,23 @@ export class StudioSet {
       }
     }
     for (let i = 0; i < 4; i++) {
-      this.box(right, i === 1 ? t.fabric : t.slat, i * 61 - 132, 162, 5, 49, 127, 10, 4);
+      this.box(this.items.sidePanels, i === 1 ? t.fabric : t.slat, i * 61 - 91.5, 0, 5, 49, 127, 10, 4);
     }
-    const door = group(right, d / 2 - 65, 0, 1);
+    const door = group(this.items.door, 0, 0, 1);
     this.box(door, chalk, 0, 111, 2, 104, 222, 6);
     this.box(door, this.wood, 0, 106, 6, 92, 212, 4);
     this.box(door, coal, -29, 99, 13, 16, 3, 5);
+    // Plan marks the opening just outside the wall line.
+    this.doorMark = this.box(this.items.door, chalk, 0, 5, -4.5, 94, 2, 9);
+    this.doorMark.castShadow = false;
     for (let i = -1; i <= 1; i++) {
-      this.box(front, '#dccbb5', i * 87, 159, 7, 74, 134, 11, 4);
+      this.box(this.items.frontPanels, '#dccbb5', i * 87, 0, 7, 74, 134, 11, 4);
     }
     this.planEdge = group(base);
     for (const sign of [-1, 1]) {
       this.box(this.planEdge, coal, 0, 2, sign * (d / 2 + 4), w + 16, 4, 8);
       this.box(this.planEdge, coal, sign * (w / 2 + 4), 2, 0, 8, 4, d);
     }
-    this.box(this.planEdge, chalk, w / 2 + 4, 5, d / 2 - 65, 9, 2, 94);
   }
 
   books(g, x, y, z, count, height) {
@@ -522,7 +523,7 @@ export class StudioSet {
         continue;
       }
       const item = pose(project, id);
-      const raised = ideas[id] || id === 'printSet' || (gear.includes(id) && id !== 'seat');
+      const raised = ideas[id] || id === 'printSet' || isFixture(id) || (gear.includes(id) && id !== 'seat');
       part.position.set(item.x, raised ? item.y : 0, item.z ?? 7);
       part.rotation.set(0, onWall(id) ? 0 : item.rot * radians, onWall(id) ? item.rot * radians : 0);
       part.scale.setScalar((item.size ?? 100) / 100);
@@ -576,7 +577,9 @@ export class StudioSet {
       if (item && (onWall(id) || (item.slot && onWall(slots[item.slot].host)))) {
         part.visible = item.on && (plan || this.walls.back.visible);
       }
+      if (item && isFixture(id)) part.visible = item.on && (plan || this.walls[item.wall].visible);
     }
+    this.doorMark.visible = plan;
     this.form.visible = mode === 'camera' && subject;
     this.items.optic.visible = mode !== 'camera';
     this.poles.optic.visible = mode !== 'camera';

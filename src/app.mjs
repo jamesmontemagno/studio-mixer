@@ -3,8 +3,8 @@ import { icon } from './icons.mjs';
 import { LiveCamera } from './live-camera.mjs';
 import { angle, buildInspector, distance, fieldBounds, filterIdeas, ideaCards, lookCards, updateInspector } from './inspector.mjs';
 import {
-  addIdea, clamp, conflicts, legacyStorageKey, lensLimits, meter, mount, newProject, parseProject, place, removeIdea, resetItem,
-  resizeRoom, roomLimits, setLook, storageKey
+  addIdea, clamp, conflicts, gear, isFixture, legacyStorageKeys, lensLimits, limits, meter, mount, newProject, parseProject, place,
+  removeIdea, resetItem, resizeRoom, roomLimits, setLook, storageKey, wrap
 } from './model.mjs';
 
 const el = id => document.getElementById(id);
@@ -50,7 +50,7 @@ function restore() {
       project = parseProject(text);
       storageStatus(true);
     } else {
-      const legacy = localStorage.getItem(legacyStorageKey);
+      const legacy = legacyStorageKeys.map(key => localStorage.getItem(key)).find(Boolean);
       if (legacy) project = parseProject(legacy);
       persist();
     }
@@ -151,7 +151,7 @@ function switchView(mode) {
   el('walk-pad').hidden = mode !== 'walk';
   el('lens-tools').hidden = mode !== 'camera';
   const hints = {
-    room: ['mouse', 'Drag to orbit', 'Scroll to zoom'],
+    room: ['mouse', 'Drag pieces to move', 'Drag space to orbit'],
     plan: ['move', 'Drag pieces to place', 'Drag floor to pan'],
     camera: ['camera', '16:9', 'Camera preview'],
     walk: ['walk', 'WASD to move', 'Drag to look']
@@ -307,6 +307,15 @@ const commands = {
   }
 };
 
+// R and Shift+R turn the selected piece to the next 15° step.
+function rotateSelected(step) {
+  const id = view.selected;
+  if (!id || isFixture(id) || gear.includes(id) || !limits(project, id).rot) return;
+  const rot = project.items[id].rot ?? 0;
+  const next = step > 0 ? Math.floor(rot / 15) * 15 + 15 : Math.ceil(rot / 15) * 15 - 15;
+  edit(() => place(project, id, { rot: wrap(next) }));
+}
+
 function changeField(input) {
   const field = input.dataset.field, id = target();
   const { min, max, offset, value } = fieldBounds(project, id, field);
@@ -369,6 +378,7 @@ function bind() {
   el('inspector').addEventListener('change', e => {
     if (e.target.id === 'piece') showPanel('place', e.target.value);
     if (e.target.id === 'spot') edit(() => mount(project, chosen, e.target.value));
+    if (e.target.id === 'wall') edit(() => place(project, chosen, { wall: e.target.value }));
     if (!e.target.dataset.field) return;
     if (e.target.type === 'number') changeField(e.target);
     end();
@@ -406,6 +416,7 @@ function bind() {
     if (e.repeat) return;
     if (key === 'g') commands.guides();
     if (key === 'f') commands.expand();
+    if (key === 'r' && view.mode !== 'walk') rotateSelected(e.shiftKey ? -15 : 15);
     if (key === '?') commands.help();
     if (/^[1-4]$/.test(key)) switchView(['room', 'plan', 'camera', 'walk'][Number(key) - 1]);
   });
